@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { publicPath } from '~/config/pages'
+
 defineProps<{
   title: string
   updated: string
@@ -7,7 +9,7 @@ defineProps<{
 </script>
 <template>
   <section id="workspace" class="wrap">
-    <NuxtLink to="/#tools" class="back-tools"><SiteIcon name="tiles" />All tools</NuxtLink>
+    <NuxtLink :to="publicPath('/#tools')" class="back-tools"><SiteIcon name="tiles" />All tools</NuxtLink>
     <article class="legal-doc">
       <h1>{{ title }}</h1>
       <p class="legal-updated">Last updated: {{ updated }}</p>

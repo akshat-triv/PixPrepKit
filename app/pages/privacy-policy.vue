@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { publicPath } from '~/config/pages'
 import { owner } from '~/config/owner'
 import { readOptOut, readPrivacySignals, writeOptOut } from '~/lib/analytics'
 
@@ -67,8 +68,8 @@ function setAnalytics(off: boolean) {
     </template>
 
     <h2 id="introduction">1. Introduction</h2>
-    <p>This Privacy Policy explains how PixPrepKit handles information when you visit <a :href="owner.siteUrl">pixprepkit.com</a> or use the image tools. It covers the public website, browser-based processing, local preferences, analytics, and messages you choose to send us.</p>
-    <p>Please also read the <NuxtLink to="/terms-of-use">Terms of Use</NuxtLink>.</p>
+    <p>This Privacy Policy explains how PixPrepKit handles information when you visit <a :href="owner.siteUrl + '/'">pixprepkit.com</a> or use the image tools. It covers the public website, browser-based processing, local preferences, analytics, and messages you choose to send us.</p>
+    <p>Please also read the <NuxtLink :to="publicPath('/terms-of-use')">Terms of Use</NuxtLink>.</p>
 
     <h2 id="operator">2. Who operates PixPrepKit</h2>
     <p>PixPrepKit is independently operated by {{ owner.name }} in {{ owner.location }}.</p>
@@ -285,6 +286,6 @@ function setAnalytics(off: boolean) {
     <h2 id="changes">16. Changes and contact</h2>
     <p>This policy may be updated when the website, providers or data practices change. The date at the top of this page shows the latest revision.</p>
     <p>{{ owner.name }}<br>{{ owner.location }}<br><a :href="'mailto:' + owner.email">{{ owner.email }}</a></p>
-    <p><NuxtLink to="/terms-of-use">Terms of Use</NuxtLink></p>
+    <p><NuxtLink :to="publicPath('/terms-of-use')">Terms of Use</NuxtLink></p>
   </LegalDoc>
 </template>

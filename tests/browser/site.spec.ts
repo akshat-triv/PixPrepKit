@@ -8,6 +8,10 @@ test('eleven routes share header, footer and a working tools menu', async ({ pag
     await page.goto(route)
     await expect(page.getByRole('link', { name: 'PixPrepKit', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', '/og.png')
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', '/og.png')
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.png')
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacy Policy' })).toBeVisible()
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Terms of Use' })).toBeVisible()
     await page.getByRole('button', { name: 'Tools' }).click()
@@ -20,7 +24,7 @@ test('related links, missing route and phone width stay usable', async ({ page }
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/compress-image')
   await page.getByRole('navigation', { name: 'Related tools' }).getByRole('link', { name: 'Resize Image' }).click()
-  await expect(page).toHaveURL('/resize-image')
+  await expect(page).toHaveURL('/resize-image/')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Resize Image' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
@@ -61,6 +65,40 @@ test('tool landing guidance, faq and related cards stay visible while editing', 
   await page.getByRole('button', { name: 'Start over' }).click()
   await expect(page.getByRole('button', { name: /Try .*sample/ })).toBeVisible()
   await expectLandingInfo(page)
+})
+
+test('trailing slash routes support direct loads, client navigation and history', async ({ page }) => {
+  const slashRoutes = ['/', ...tools.map((tool) => '/' + tool.slug + '/'), '/privacy-policy/', '/terms-of-use/']
+  for (const route of slashRoutes) {
+    const response = await page.goto(route)
+    expect(response?.ok()).toBeTruthy()
+    await expect(page).toHaveURL(route)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+    const hrefs = await page.locator('a[href^="/"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href') || ''))
+    for (const href of hrefs) {
+      const path = href.split('?')[0]!.split('#')[0]!
+      if (!path || path === '/' || /\.[a-z0-9]+$/i.test(path) || path.startsWith('/_nuxt/') || path.startsWith('/assets/')) continue
+      expect(path.endsWith('/'), href).toBe(true)
+    }
+  }
+  await page.goto('/')
+  await page.locator('.tool-grid').getByText('Compress Image', { exact: true }).click()
+  await expect(page).toHaveURL('/compress-image/')
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy Policy' }).click()
+  await expect(page).toHaveURL('/privacy-policy/')
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Terms of Use' }).click()
+  await expect(page).toHaveURL('/terms-of-use/')
+  await page.goBack()
+  await expect(page).toHaveURL('/privacy-policy/')
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL('/compress-image/')
+  await expect(page.getByRole('heading', { level: 1, name: 'Compress Image' })).toBeVisible()
+  await page.goForward()
+  await expect(page).toHaveURL('/privacy-policy/')
+  await page.goto('/privacy-policy/')
+  await page.locator('.legal-toc').getByRole('link', { name: 'Analytics and your choices' }).click()
+  await expect(page).toHaveURL('/privacy-policy/#analytics')
 })
 
 test('every tool keeps landing sections visible after sample and reset', async ({ page }) => {

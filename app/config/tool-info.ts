@@ -28,7 +28,7 @@ const link = (label: string, href: string): FaqPart => ({ text: label, href })
 
 export const toolInfo: Record<ToolSlug, ToolInfo> = {
   'compress-image': {
-    description: 'Reduce file size or set a limit for each image.',
+    description: 'Reduce file size or set a limit for each image, in your browser.',
     heading: 'Which setting should I use?',
     cards: [
       {
@@ -84,7 +84,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
     ],
   },
   'resize-image': {
-    description: 'Change pixel dimensions or scale by percentage.',
+    description: 'Change pixel dimensions or scale by percentage, in your browser.',
     heading: 'How should I resize my image?',
     cards: [
       {
@@ -136,10 +136,16 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
           text('Width and height can be up to 8192 px, within the shared 32 megapixel limit. Very large outputs can fail on a device with limited memory, so use the smallest size that still looks right.'),
         ],
       },
+      {
+        q: 'Does resizing upload my images?',
+        a: [
+          text('No. Resizing happens in this browser. PixPrepKit does not upload the photos you edit. Opening the website still involves ordinary page requests for the site itself.'),
+        ],
+      },
     ],
   },
   'convert-image': {
-    description: 'Convert still JPG, PNG and WebP files.',
+    description: 'Convert still JPG, PNG and WebP files in your browser.',
     heading: 'Which image format should I choose?',
     cards: [
       {
@@ -202,7 +208,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
     ],
   },
   'crop-image': {
-    description: 'Trim to a size, shape or aspect ratio.',
+    description: 'Trim to a size, shape or aspect ratio, in your browser.',
     heading: 'Which aspect ratio should I use?',
     cards: [
       {
@@ -254,10 +260,16 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
           text('No. Crop Image works with one image at a time so you can place the box carefully. Open the next file after you download the current crop.'),
         ],
       },
+      {
+        q: 'Does cropping send my photo anywhere?',
+        a: [
+          text('No. Cropping runs in this browser. The photo is not uploaded to PixPrepKit for processing. Keep the original file if you may need it later.'),
+        ],
+      },
     ],
   },
   'image-to-pdf': {
-    description: 'Turn one or more images into a single PDF.',
+    description: 'Turn one or more images into a single PDF, in your browser.',
     heading: 'Preparing images for a PDF',
     cards: [
       {
@@ -311,10 +323,16 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
           text('That page is marked as invalid and Download stays unavailable until you remove or replace the file. Other valid pages are kept so you do not have to start again.'),
         ],
       },
+      {
+        q: 'Are my photos uploaded to make the PDF?',
+        a: [
+          text('No. The PDF is created in this browser from the images you add. PixPrepKit does not receive those photos or keep a copy of the PDF.'),
+        ],
+      },
     ],
   },
   'combine-images': {
-    description: 'Join images side by side or stacked.',
+    description: 'Join images side by side or stacked, in your browser.',
     heading: 'How should I arrange my images?',
     cards: [
       {
@@ -368,10 +386,16 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
           text(' if you need a printable page. Combining first is useful when several photos should appear together on one page.'),
         ],
       },
+      {
+        q: 'Do combined images leave this device?',
+        a: [
+          text('No. Combining happens in this browser. The photos you add are not uploaded to PixPrepKit. Download the result before you leave or refresh the page.'),
+        ],
+      },
     ],
   },
   'watermark-image': {
-    description: 'Add a visual signature, logo or text overlay.',
+    description: 'Add a visual signature, logo or text overlay, in your browser.',
     heading: 'Signatures and watermarks',
     cards: [
       {
@@ -432,7 +456,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
     ],
   },
   'remove-background': {
-    description: 'Erase a solid colour background.',
+    description: 'Erase a solid colour background, in your browser.',
     heading: 'What images work best?',
     cards: [
       {
