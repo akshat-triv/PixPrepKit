@@ -65,7 +65,7 @@ Use docs/SEO-STRATEGY.md for full requirements.
 - [x] Required Umami integration disabled by default; documented safe public config, events without filenames/data, privacy/consent review required before enable. No ad scripts or ads.txt yet.
 - [x] Create reproducible CI check workflow; production generation test using ephemeral QA fixture only, preview and release gate tests. Run build from clean checkout assumptions with npm ci; lint, typecheck, tests, browser regressions, check HTML metadata, links/sitemap; record actual commands and limits.
 - [x] Test common desktop/mobile viewports, keyboard, accessibility contrast, invalid/oversized files, output correctness, stale/cancel/route transitions, privacy network requests, memory and package audit. Use Chromium and Firefox/WebKit smoke tests if available; accurately report missing engines.
-- [ ] Evaluate local Lighthouse or equivalent on static preview where tooling allows; aim for fast responsive tool interaction and minimal initial JS, no fake score claims.
+- [x] Evaluate local Lighthouse or equivalent on static preview where tooling allows; aim for fast responsive tool interaction and minimal initial JS, no fake score claims.
 - [x] Write/update README, implementation report, deployment examples and final launch checklist; document dependency licenses, limitations, test results, known issues, production fields. Avoid adding deployment credentials or automatically publishing.
 - [x] Remove temporary dev-only scaffolds and dead code, ensure no test data or secrets inadvertently included in production public output, no unresolved placeholders except intentionally noindex preview.
 - [x] Final regression and self-review against all requirements. Report what is incomplete without hiding it.

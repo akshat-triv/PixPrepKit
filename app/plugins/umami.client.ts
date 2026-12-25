@@ -1,8 +1,27 @@
-import { allowedPath, analyticsAllowed, currentTool, readOptOut, sanitizeEvent, type DownloadFormat, type Outcome } from '~/lib/analytics'
+import {
+  allowedPath,
+  analyticsAllowed,
+  currentTool,
+  readOptOut,
+  sanitizeEvent,
+  sanitizeTrackerPayload,
+  type DownloadFormat,
+  type Outcome,
+} from '~/lib/analytics'
 
 declare global {
   interface Window {
     umami?: { track: (name?: string, data?: Record<string, string | undefined>) => void }
+    umamiConfig?: {
+      websiteId: string
+      hostUrl: string
+      autoTrack: boolean
+      domains: string
+      excludeSearch: boolean
+      excludeHash: boolean
+      doNotTrack: boolean
+      beforeSend: (type: string, payload: Record<string, unknown>) => Record<string, unknown> | false
+    }
   }
 }
 
@@ -15,6 +34,7 @@ export default defineNuxtPlugin(() => {
     .filter(Boolean)
   const scriptUrl = String(config.public.umamiScriptUrl || '')
   const websiteId = String(config.public.umamiWebsiteId || '')
+  const hostUrl = String(config.public.umamiHostUrl || '')
   let lastPath = ''
   let loaded = false
 
@@ -43,13 +63,28 @@ export default defineNuxtPlugin(() => {
   }
 
   function load() {
-    if (loaded || !gate() || !scriptUrl.startsWith('https://') || !websiteId) return
+    if (loaded || !gate() || !scriptUrl.startsWith('https://') || !hostUrl.startsWith('https://') || !websiteId) return
     loaded = true
+    window.umamiConfig = {
+      websiteId,
+      hostUrl,
+      autoTrack: false,
+      domains: allowed.join(','),
+      excludeSearch: true,
+      excludeHash: true,
+      doNotTrack: true,
+      beforeSend: (type, payload) => sanitizeTrackerPayload(type, payload),
+    }
     const script = document.createElement('script')
     script.src = scriptUrl
     script.defer = true
     script.dataset.websiteId = websiteId
+    script.dataset.hostUrl = hostUrl
     script.dataset.autoTrack = 'false'
+    script.dataset.domains = allowed.join(',')
+    script.dataset.excludeSearch = 'true'
+    script.dataset.excludeHash = 'true'
+    script.dataset.doNotTrack = 'true'
     script.onload = () => sendPage(location.pathname)
     script.onerror = () => {
       loaded = false

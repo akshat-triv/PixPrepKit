@@ -84,9 +84,31 @@ If asset-only Worker setup is unnecessary complexity for you, Pages remains an o
 3. Add canonical custom domain from Pages project’s Custom Domains screen first (do not just add a CNAME manually). For apex, domain must be in active Cloudflare account zone with assigned nameservers. Wait for SSL and route readiness. Configure www/apex redirect and pages.dev/preview handling appropriately. Verify deep links and 404.
 4. Public site should reflect latest approved artifact; test actual page URLs before announcing. Avoid enabling a framework Worker/Function by mistake.
 
-## 7. GitHub Pages conditional notes (only if permission/terms confirmed)
+## 7. GitHub Pages (owner-selected initial host)
 
-Static artifact is compatible with GitHub Pages. If GitHub expressly confirms this use is permitted, use GitHub Actions Pages workflow for static generation/upload/deploy (agents do not enable it now). Source repo access/plan may affect Pages availability; verify. Configure root custom-domain base URL (/) for production, not /repository/; repository previews may use a different base path/test separately. Include generated CNAME/custom domain configuration if required by host; no Jekyll processing for generated static assets (use suitable Pages artifact workflow). Follow GitHub's current custom domain DNS docs; never overwrite another site's DNS or duplicate the same site on two public hosts. HTTPS only. Root custom domain required to avoid project-base URL errors. Cloudflare primary/alternate above is preferred for this commercial experiment.
+The owner chose GitHub Pages for the first public deploy, with a later option to move to Cloudflare Workers Static Assets. GitHub Pages usage limits still say Pages is not intended as free hosting for an online business. Confirm those terms before relying on Pages for a later AdSense experiment. The generated artifact remains host-agnostic static files in `.output/public`.
+
+`.github/workflows/pages.yml` builds with `npm run generate:release` on pushes to `main` and on `workflow_dispatch`, then uploads `.output/public` with the official Pages artifact actions. The workflow writes `.nojekyll` so GitHub does not ignore the `_nuxt` directory. Preview CI in `.github/workflows/check.yml` stays noindex and analytics-off.
+
+Production release values in the Pages workflow:
+
+- `NUXT_PUBLIC_SITE_URL=https://pixprepkit.com`
+- `NUXT_PUBLIC_INDEXABLE=true`
+- `PIX_POLICIES_APPROVED=true`
+- `NUXT_PUBLIC_POLICY_EFFECTIVE_DATE=2026-12-25`
+- Umami Cloud script `https://cloud.umami.is/script.js`, collector origin `https://gateway.umami.is`, allowed host `pixprepkit.com`
+
+The site ID is a public tracking identifier. It is not an admin credential. Local `npm run generate` still keeps indexing and analytics off. Do not paste the raw Umami snippet into `nuxt.config.ts`; the client plugin loads the tracker only after the hostname, DNT, GPC and opt-out gates pass.
+
+Owner steps that remain outside the repository:
+
+1. In the GitHub repository, set Settings → Pages → Source to GitHub Actions.
+2. Set the custom domain to `pixprepkit.com`. Project Pages URLs under `/PixPrepKit/` break root asset paths, so the custom domain is required.
+3. Point the domain at GitHub Pages. Apex `A` records are `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`. Optional `AAAA` records are `2606:50c0:8000::153` through `2606:50c0:8003::153`. A `www` host should `CNAME` to `akshat-triv.github.io`.
+4. If Cloudflare is the DNS host, keep those records DNS-only until GitHub has issued the certificate. Confirm the registrar nameservers actually delegate to Cloudflare; public `NS` answers must match the Cloudflare zone.
+5. After the first successful Pages deploy, smoke-test `https://pixprepkit.com`, every tool URL, `/privacy-policy`, `/terms-of-use`, a missing path, downloads, canonical tags and the sitemap. Then verify Umami on the canonical host only.
+
+If the host later moves to Cloudflare Workers Static Assets, keep one public origin and reuse the same `generate:release` output. Do not serve GitHub Pages and Workers as two indexable copies of the same site.
 
 ## 8. Public release and indexing checklist
 
@@ -104,7 +126,7 @@ Search Console:
 3. Monitor Page Indexing reports and Performance (impressions, clicks, CTR, queries, geography). Fix actual crawl/canonical/404/robots issues; do not fabricate signals.
 
 ### Activate Umami after review
-- Configure real hosted/self-managed analytics after verifying privacy and costs. Site ID and script URL in approved public build configuration; validate approved allowlist/events and consent implementation. Update legal text before enable, ensure no sensitive data sent. Verify pageview counts without duplication and capture just coarse aggregate events. Do not install session replay/ad tracking. If privacy/consent readiness unresolved, leave off and use Search Console for organic clicks.
+- The Pages workflow enables Umami Cloud for `https://pixprepkit.com` using the public script URL, website ID, collector origin and hostname allowlist. Confirm the Umami Cloud plan, data region and retention in the account, then check that the Privacy Policy still matches. The tracker loads only on the canonical host and stays off for DNT, GPC and the privacy-page opt-out. Verify one pageview per approved route and that tool events contain no filenames or image data. Do not install session replay or ad tracking. If privacy or consent readiness is unresolved, set `NUXT_PUBLIC_ANALYTICS_ENABLED=false` in the Pages workflow and rebuild.
 
 ## 9. Low-maintenance experiment and AdSense
 

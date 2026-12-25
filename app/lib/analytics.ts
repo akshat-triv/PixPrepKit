@@ -75,3 +75,47 @@ export function analyticsAllowed(input: {
   if (!input.enabled || input.optOut || input.dnt === '1' || input.gpc) return false
   return input.allowed.includes(input.hostname)
 }
+
+const TRACKER_KEYS = ['website', 'screen', 'language', 'title', 'hostname', 'url', 'referrer', 'name', 'data'] as const
+
+function originOnly(value: string) {
+  try {
+    return new URL(value).origin
+  } catch {
+    return ''
+  }
+}
+
+function pathOnly(value: string) {
+  try {
+    return allowedPath(new URL(value, 'https://pixprepkit.invalid').pathname)
+  } catch {
+    return allowedPath(value)
+  }
+}
+
+export function sanitizeTrackerPayload(type: string, payload: Record<string, unknown>) {
+  if (type !== 'event' || !payload || typeof payload !== 'object') return false
+  const cleanPath = typeof payload.url === 'string' ? pathOnly(payload.url) : undefined
+  if (!cleanPath) return false
+  const next: Record<string, unknown> = {}
+  for (const key of TRACKER_KEYS) {
+    if (key in payload) next[key] = payload[key]
+  }
+  next.url = cleanPath
+  if (typeof payload.referrer === 'string' && payload.referrer) next.referrer = originOnly(payload.referrer)
+  if (payload.name) {
+    if (typeof payload.name !== 'string') return false
+    const data =
+      payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)
+        ? (payload.data as Record<string, string>)
+        : {}
+    const clean = sanitizeEvent(payload.name, data)
+    if (!clean) return false
+    next.name = clean.name
+    next.data = clean.data
+  } else if (payload.data) {
+    return false
+  }
+  return next
+}

@@ -39,9 +39,34 @@ export function validateRelease(env) {
     throw new Error('NUXT_PUBLIC_POLICY_EFFECTIVE_DATE must be YYYY-MM-DD')
   if (env.NUXT_PUBLIC_ANALYTICS_ENABLED === 'true') {
     const script = required(env, 'NUXT_PUBLIC_UMAMI_SCRIPT_URL')
-    if (!script.startsWith('https://') || PLACEHOLDER.test(script)) throw new Error('Umami script URL must be HTTPS')
-    required(env, 'NUXT_PUBLIC_UMAMI_WEBSITE_ID')
-    required(env, 'NUXT_PUBLIC_UMAMI_ALLOWED_DOMAINS')
+    let scriptUrl
+    try {
+      scriptUrl = new URL(script)
+    } catch {
+      throw new Error('NUXT_PUBLIC_UMAMI_SCRIPT_URL must be an absolute HTTPS URL')
+    }
+    if (scriptUrl.protocol !== 'https:' || scriptUrl.username || scriptUrl.password || PLACEHOLDER.test(scriptUrl.hostname))
+      throw new Error('Umami script URL must be HTTPS')
+    const websiteId = required(env, 'NUXT_PUBLIC_UMAMI_WEBSITE_ID')
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(websiteId))
+      throw new Error('NUXT_PUBLIC_UMAMI_WEBSITE_ID must be a UUID')
+    const host = required(env, 'NUXT_PUBLIC_UMAMI_HOST_URL')
+    let hostUrl
+    try {
+      hostUrl = new URL(host)
+    } catch {
+      throw new Error('NUXT_PUBLIC_UMAMI_HOST_URL must be an absolute HTTPS origin')
+    }
+    if (hostUrl.protocol !== 'https:' || hostUrl.username || hostUrl.password || hostUrl.pathname !== '/' || hostUrl.search || hostUrl.hash)
+      throw new Error('NUXT_PUBLIC_UMAMI_HOST_URL must be an HTTPS origin without credentials or a path')
+    const domains = required(env, 'NUXT_PUBLIC_UMAMI_ALLOWED_DOMAINS')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+    const siteHost = new URL(required(env, 'NUXT_PUBLIC_SITE_URL')).hostname
+    if (!domains.length || domains.some((item) => !/^[a-z0-9.-]+$/i.test(item)))
+      throw new Error('NUXT_PUBLIC_UMAMI_ALLOWED_DOMAINS must be a comma-separated hostname list')
+    if (!domains.includes(siteHost)) throw new Error('NUXT_PUBLIC_UMAMI_ALLOWED_DOMAINS must include the canonical hostname')
   }
   return true
 }

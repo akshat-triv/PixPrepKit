@@ -1,10 +1,10 @@
 # Resume here
 
-**Current task** Phase 5 is owner-only. Engineering through Phase 4 is ready for review.
+**Current task** Phase 5 owner launch. Engineering through Phase 4 is complete, and the owner asked for GitHub Pages plus Umami Cloud on `https://pixprepkit.com`.
 
-**Last completed** Rewrote `README.md` for developers: local run, scripts, tools, and site URL `https://pixprepkit.com`.
+**Last completed** Recorded local Lighthouse results, wired Umami Cloud through the existing release gates, updated production policy copy, and added `.github/workflows/pages.yml`.
 
-**Next action** Owner reviews the policy drafts and policy date, then follows `docs/DEPLOYMENT.md` for `https://pixprepkit.com`. Do not enable indexing, live Umami, ads or deployment from this tree without that review.
+**Next action** Owner commits and pushes `main`, sets GitHub Pages source to GitHub Actions, points `pixprepkit.com` at GitHub Pages, and confirms the public nameservers. As of 25 December 2026 the domain still answers with Spaceship nameservers and no apex `A` records. After the first live deploy, smoke-test the eleven routes, 404, canonical tags, sitemap and Umami on the canonical host only. Do not enable ads.
 
 ## Log format
 
@@ -29,3 +29,5 @@ After each slice update the three fields above and append a row. Preserve prior 
 | Owner details | Policy drafts name Akshat Trivedi, `akshattriv.iit@gmail.com` and personal site `akshattrivedi.dev`. Homepage footer unchanged. | Policy page check after generate. | Domain, policy date and launch approval still open. |
 | Intended domain | Recorded `https://pixprepkit.com` as the canonical origin in owner config and `.env.example`. Preview remains noindex with no live canonical. | Policy draft check; Chromium 52 passed. | Policy date, DNS, hosting and launch approval still open. |
 | Developer README | Replaced agent setup notes with a developer README covering local run, tests, tools, privacy and `https://pixprepkit.com`. | README review. | Owner GitHub push. Policy date and launch still open. |
+| Phase 4 Lighthouse | Measured the static preview with Lighthouse 13.9.1, mobile form factor, Chrome headless, `http://127.0.0.1:4178`. Home: Performance 100, Accessibility 100, Best Practices 100, SEO 63, LCP 0.9 s, CLS 0, TBT 0 ms. Compress: Performance 93, LCP 3.2 s. Privacy: Performance 93, LCP 3.2 s. SEO 63 is from preview `noindex`. These are lab scores, not field metrics. | `npm run generate` then Lighthouse against `npm run preview`. | Owner launch. |
+| Phase 5 Pages + Umami | `.github/workflows/pages.yml` builds `generate:release` and deploys `.output/public`. Umami Cloud loads only from the client plugin after hostname/DNT/GPC/opt-out gates. Production policy pages use effective date 2026-12-25 and describe GitHub Pages plus Umami Cloud. Local preview stays noindex and analytics-off. | `npm run generate:release` with the owner release env passed. Local release preview kept Umami unloaded on `127.0.0.1`. `npm run verify`: 36 unit, 52 browser. Audit 0. | Push `main`, enable Pages Actions, fix DNS/nameservers, smoke-test the live host. Public NS are still `launch1.spaceship.net` / `launch2.spaceship.net`. |

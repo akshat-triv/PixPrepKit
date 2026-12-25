@@ -77,7 +77,7 @@ npx playwright install chromium
 
 On a bare Linux CI runner, use `npx playwright install --with-deps chromium`. If a compatible Chromium is already installed, set `PIX_CHROMIUM` to that executable.
 
-GitHub Actions runs `npm run verify` and a high-severity dependency audit on push and pull request. See `.github/workflows/check.yml`.
+GitHub Actions runs `npm run verify` and a high-severity dependency audit on push and pull request. See `.github/workflows/check.yml`. Pushes to `main` also run `.github/workflows/pages.yml`, which builds the static release into `.output/public` and deploys that artifact to GitHub Pages.
 
 ## Project layout
 
@@ -95,11 +95,11 @@ Edit source under `app/`. Generated `.nuxt` and `.output` directories are build 
 
 ## Configuration
 
-`.env.example` lists the public release variables. Preview builds keep indexing and analytics off. `NUXT_PUBLIC_SITE_URL` is `https://pixprepkit.com`. A production release build also needs the owner name, contact email, policy effective date, and `PIX_POLICIES_APPROVED=true`. Deployment steps are in `docs/DEPLOYMENT.md`. Publish `.output/public`, not the repository root.
+`.env.example` lists the public release variables. Preview builds keep indexing and analytics off. `NUXT_PUBLIC_SITE_URL` is `https://pixprepkit.com`. A production release build also needs the owner name, contact email, policy effective date, and `PIX_POLICIES_APPROVED=true`. The GitHub Pages workflow supplies those values and the Umami Cloud public tracker settings. Local preview still leaves analytics off. Deployment steps are in `docs/DEPLOYMENT.md`. Publish `.output/public`, not the repository root.
 
 ## Privacy
 
-Image bytes, file names, signatures, watermark text, and masks are processed in the browser. They are not uploaded, written into routes, or stored in analytics. Display preferences such as theme may be saved locally. Analytics remains off unless a later production configuration enables it.
+Image bytes, file names, signatures, watermark text, and masks are processed in the browser. They are not uploaded, written into routes, or stored in analytics. Display preferences such as theme may be saved locally. Local preview keeps analytics off. The production Pages build can load Umami only on `pixprepkit.com`, and only after Do Not Track, Global Privacy Control, and the privacy-page opt-out are checked.
 
 ## Maintainer
 
