@@ -14,6 +14,9 @@
 - Production is live at `https://pixprepkit.com`. GitHub Pages deploy [run 51779012227](https://github.com/akshat-triv/PixPrepKit/actions/runs/51779012227) succeeded for commit `21cf8bb`. Public DNS uses Cloudflare nameservers `june.ns.cloudflare.com` and `salvador.ns.cloudflare.com`. HTTPS homepage, eleven routes, 404, robots, sitemap, canonical tags and `index,follow` were observed on 25 December 2026.
 - Privacy Policy and Terms of Use were rewritten on 25 December 2026. The public pages now describe browser-local processing, GitHub Pages, Cloudflare, Umami Cloud Hobby retention of six months, local preference keys and the analytics opt-out. Drafting notes and the personal portfolio link were removed.
 - Tool pages keep guidance cards, the FAQ accordion and related tools visible below the workspace during editing. `npm run verify` on 25 December 2026: 38 unit tests and 56 Chromium tests passed.
+- Tool editors now use custom checkbox and radio controls. The native inputs remain labeled and keyboard-accessible, and the checked state uses the brand orange. `npm run verify` on 26 December 2026: 42 unit tests and 58 Chromium tests passed.
+- Range sliders now use the same theme and brand orange as the custom choice controls. `npm run verify` on 26 December 2026: 43 unit tests and 59 Chromium tests passed.
+- The range fill and unfilled track now use the same 8px height. A 1px track border had made the orange fill look thinner.
 
 ## What remains incomplete
 

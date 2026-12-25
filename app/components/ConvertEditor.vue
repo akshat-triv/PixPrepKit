@@ -241,9 +241,6 @@ onBeforeUnmount(reset)
       <input v-model="background" type="color" name="background">
     </label>
     <p v-if="format === 'jpeg'" class="soft">Transparent pixels are filled with the JPEG background. White is the default.</p>
-    <label class="check">
-      <input v-model="keepOriginal" type="checkbox" name="keep">
-      Keep the original file when it is already the selected format
-    </label>
+    <CheckInput v-model="keepOriginal" name="keep">Keep the original file when it is already the selected format</CheckInput>
   </EditorChrome>
 </template>

@@ -331,14 +331,8 @@ onBeforeUnmount(reset)
         </template>
       </div>
     </template>
-    <label class="check">
-      <input v-model="mode" type="radio" name="mode" value="quality">
-      Quality
-    </label>
-    <label class="check">
-      <input v-model="mode" type="radio" name="mode" value="target">
-      Maximum size
-    </label>
+    <RadioInput v-model="mode" name="mode" value="quality">Quality</RadioInput>
+    <RadioInput v-model="mode" name="mode" value="target">Maximum size</RadioInput>
     <label>
       Save as
       <select v-model="formatChoice" name="fmt">
@@ -363,10 +357,7 @@ onBeforeUnmount(reset)
           <option v-for="item in TARGET_PRESETS" :key="item.label" :value="item.label">{{ item.label }}</option>
         </select>
       </label>
-      <label class="check">
-        <input v-model="useCustom" type="checkbox" name="custom">
-        Custom size
-      </label>
+      <CheckInput v-model="useCustom" name="custom">Custom size</CheckInput>
       <div v-if="useCustom" class="field-row">
         <label>
           Size
@@ -381,10 +372,7 @@ onBeforeUnmount(reset)
         </label>
       </div>
       <p class="soft">100 KB means at most 100,000 bytes. Dimensions stay the same unless you allow a smaller size.</p>
-      <label class="check">
-        <input v-model="allowSmaller" type="checkbox" name="smaller">
-        Allow smaller dimensions if the target is not met
-      </label>
+      <CheckInput v-model="allowSmaller" name="smaller">Allow smaller dimensions if the target is not met</CheckInput>
     </template>
     <label v-if="outputFormat === 'jpeg' && hasAlpha">
       JPEG background

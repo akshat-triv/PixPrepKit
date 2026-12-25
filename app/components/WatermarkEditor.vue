@@ -398,7 +398,7 @@ onBeforeUnmount(reset)
       <button v-if="signMode === 'draw'" type="button" class="text-btn" @click="strokes = []; redrawPad(); refresh()">Clear pad</button>
       <label v-if="signMode === 'type'">Typed signature<input v-model="typed" name="typed" maxlength="80"></label>
       <label v-if="signMode === 'upload'">Signature<input type="file" accept="image/png,image/jpeg,image/webp" @change="onLogo"></label>
-      <label v-if="signMode === 'upload'" class="check"><input v-model="cleanup" type="checkbox" name="cleanup"> Remove paper background</label>
+      <CheckInput v-if="signMode === 'upload'" v-model="cleanup" name="cleanup">Remove paper background</CheckInput>
       <label v-if="signMode === 'upload' && cleanup">Paper tolerance <output>{{ paperTol }}%</output><input v-model.number="paperTol" type="range" min="0" max="60" aria-label="Paper tolerance"></label>
     </template>
     <label>Color<input v-model="ink" type="color" name="ink"></label>
