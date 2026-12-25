@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { allowedPath, analyticsAllowed, sanitizeEvent, sanitizeTrackerPayload } from '../../app/lib/analytics'
+import { allowedPath, analyticsAllowed, readPrivacySignals, sanitizeEvent, sanitizeTrackerPayload } from '../../app/lib/analytics'
 
 test('analytics stays off unless every gate passes', () => {
   expect(analyticsAllowed({ enabled: false, hostname: 'tools.example', allowed: ['tools.example'] })).toBe(false)
@@ -8,6 +8,10 @@ test('analytics stays off unless every gate passes', () => {
   expect(analyticsAllowed({ enabled: true, hostname: 'tools.example', allowed: ['tools.example'], gpc: true })).toBe(false)
   expect(analyticsAllowed({ enabled: true, hostname: 'tools.example', allowed: ['tools.example'], optOut: true })).toBe(false)
   expect(analyticsAllowed({ enabled: true, hostname: 'tools.example', allowed: ['tools.example'] })).toBe(true)
+})
+
+test('privacy signals default off when navigator is unavailable', () => {
+  expect(readPrivacySignals()).toEqual({ dnt: false, gpc: false })
 })
 
 test('events drop filenames, colors and unknown fields', () => {

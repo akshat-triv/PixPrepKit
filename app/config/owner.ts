@@ -1,7 +1,8 @@
-/** Public owner details supplied for preview drafts. Policy approval and launch remain separate. */
+/** Public operator details for the legal pages. */
 export const owner = {
   name: 'Akshat Trivedi',
   email: 'akshattriv.iit@gmail.com',
-  personalSite: 'https://akshattrivedi.dev',
+  location: 'India',
   siteUrl: 'https://pixprepkit.com',
+  policyUpdated: '25 December 2026',
 }

@@ -76,6 +76,14 @@ export function analyticsAllowed(input: {
   return input.allowed.includes(input.hostname)
 }
 
+export function readPrivacySignals() {
+  if (typeof navigator === 'undefined') return { dnt: false, gpc: false }
+  return {
+    dnt: navigator.doNotTrack === '1',
+    gpc: Boolean((navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl),
+  }
+}
+
 const TRACKER_KEYS = ['website', 'screen', 'language', 'title', 'hostname', 'url', 'referrer', 'name', 'data'] as const
 
 function originOnly(value: string) {
