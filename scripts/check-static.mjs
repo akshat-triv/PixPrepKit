@@ -14,6 +14,18 @@ assert(existsSync(root + 'assets/og.png'))
 assert(existsSync(root + 'apple-touch-icon.png'))
 assert(existsSync(root + 'assets/favicon-32.png'))
 assert(existsSync(root + 'assets/icon-192.png'))
+const pagePaths = new Set(['/', ...tools.map((t) => '/' + t.slug), '/privacy-policy', '/terms-of-use'])
+function assertInternalPageHrefs(html, slug) {
+  for (const [, href] of html.matchAll(/\shref="([^"]+)"/g)) {
+    if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/_nuxt/') || href.startsWith('/assets/')) continue
+    const path = href.split('?')[0].split('#')[0]
+    if (/\.[a-z0-9]+$/i.test(path)) continue
+    const key = path.replace(/\/+$/, '') || '/'
+    if (!pagePaths.has(key) && path !== '/') continue
+    assert.equal(path === '/' || path.endsWith('/'), true, (slug || 'home') + ' href ' + href)
+    assert.doesNotMatch(href, /\/{2,}|\.\/|\/\/$/, (slug || 'home') + ' duplicate slash ' + href)
+  }
+}
 const titles = new Set()
 const descriptions = new Set()
 for (const slug of routes) {
@@ -39,9 +51,10 @@ for (const slug of routes) {
   for (const [, asset] of html.matchAll(/(?:href|src)="(\/(?:_nuxt|assets)\/[^?#"]+)/g)) {
     assert(existsSync(root + asset.slice(1)), 'Missing ' + asset)
   }
+  assertInternalPageHrefs(html, slug)
   if (!slug) {
     assert.equal((html.match(/class="tool"/g) || []).length, 8)
-    for (const t of tools) assert(html.includes('href="/' + t.slug + '"'), t.slug)
+    for (const t of tools) assert(html.includes('href="/' + t.slug + '/"'), t.slug)
   } else if (tools.some((t) => t.slug === slug)) {
     assert.match(html, /Common questions/)
     assert.match(html, /Related tools/)

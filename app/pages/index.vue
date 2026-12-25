@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { publicPath } from '~/config/pages'
 import { tools, type Tool } from '~/config/tools'
 import { stage, forget } from '~/lib/handoff'
 usePageSeo('/')
@@ -36,7 +37,7 @@ async function selectFiles(files: File[]) {
 async function choose(tool: Tool) {
   stage(tool.slug, chosen.value)
   dialog.value?.close()
-  try { await navigateTo(tool.path) }
+  try { await navigateTo(publicPath(tool.path)) }
   catch { forget(); warn('Unable to open the tool. Please retry.') }
 }
 function setView(mode: 'grid' | 'list') {

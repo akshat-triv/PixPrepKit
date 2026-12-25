@@ -18,6 +18,11 @@ export default defineNuxtConfig({
   modules: ['@nuxt/eslint'],
   css: ['~/assets/main.scss'],
   typescript: { strict: true },
+  experimental: {
+    defaults: {
+      nuxtLink: { trailingSlash: 'append' },
+    },
+  },
   runtimeConfig: {
     public: {
       indexable: indexable ? 'true' : 'false',

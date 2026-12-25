@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { publicPath } from '~/config/pages'
 import type { ToolFaqItem } from '~/config/tool-info'
 
 defineProps<{ items: ToolFaqItem[] }>()
@@ -14,7 +15,7 @@ defineProps<{ items: ToolFaqItem[] }>()
         </summary>
         <p>
           <template v-for="(part, partIndex) in item.a" :key="partIndex">
-            <NuxtLink v-if="part.href" :to="part.href">{{ part.text }}</NuxtLink>
+            <NuxtLink v-if="part.href" :to="publicPath(part.href)">{{ part.text }}</NuxtLink>
             <template v-else>{{ part.text }}</template>
           </template>
         </p>

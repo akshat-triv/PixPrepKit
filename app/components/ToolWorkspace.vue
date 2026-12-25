@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { publicPath } from '~/config/pages'
 import { tools, type ToolSlug } from '~/config/tools'
 import { toolInfo } from '~/config/tool-info'
 import { take } from '~/lib/handoff'
@@ -27,7 +28,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <section id="workspace" class="wrap">
-    <NuxtLink class="back-tools" to="/#tools"><SiteIcon name="tiles" />All tools</NuxtLink>
+    <NuxtLink class="back-tools" :to="publicPath('/#tools')"><SiteIcon name="tiles" />All tools</NuxtLink>
     <div class="tool-head">
       <img width="58" height="58" :src="tool.image" alt="">
       <h1>{{ tool.name }}</h1>

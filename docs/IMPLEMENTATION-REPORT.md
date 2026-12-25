@@ -18,13 +18,14 @@
 - Range sliders now use the same theme and brand orange as the custom choice controls. `npm run verify` on 26 December 2026: 43 unit tests and 59 Chromium tests passed.
 - The range fill and unfilled track now use the same 8px height. A 1px track border had made the orange fill look thinner.
 - SEO social tags now include a 1200×630 `/og.png` card for Open Graph and Twitter, plus JSON-LD, apple-touch icons and trailing-slash canonicals. `npm run verify` on 26 December 2026: 47 unit tests and 59 Chromium tests passed. Preview remains `noindex`.
+- Internal page URLs now end with a trailing slash in generated HTML, client navigation, canonical tags, Open Graph URLs, JSON-LD and the sitemap. `npm run verify` on 26 December 2026: 47 unit tests and 60 Chromium tests passed. Preview remains `noindex`.
 
 ## What remains incomplete
 
 - Live tool downloads, phone workflows and confirmation that image bytes never leave the browser on the public host were not repeated in this documentation pass.
 - Search Console verification and sitemap submission are still open.
 - The owner confirmed Umami Cloud Hobby retention of six months. Live Umami dashboard events were not inspected here.
-- On 25 December 2026, `http://pixprepkit.com/privacy-policy/` redirected to HTTPS and `https://www.pixprepkit.com/privacy-policy/` redirected to the apex host. The current source now writes trailing-slash canonicals and sitemap URLs so they can match the GitHub Pages 200 responses after the next deploy.
+- On 25 December 2026, `http://pixprepkit.com/privacy-policy/` redirected to HTTPS and `https://www.pixprepkit.com/privacy-policy/` redirected to the apex host. The current source now writes trailing-slash page links, canonicals and sitemap URLs so they can match the GitHub Pages 200 responses after the next deploy.
 - The rewritten Privacy Policy and Terms of Use still need owner review and, if desired, professional legal review before or after deploy.
 - This agent environment’s local DNS resolver still cached the old Spaceship nameservers after public resolvers had switched to Cloudflare.
 - GitHub Pages terms restrict use as free hosting for an online business. The owner chose Pages for the first deploy and may later move to Cloudflare Workers Static Assets.

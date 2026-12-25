@@ -1,11 +1,24 @@
 import { expect, test } from 'vitest'
-import { OG_IMAGE, pages, publicPath } from '../../app/config/pages'
+import { OG_IMAGE, pageKey, pages, publicPath } from '../../app/config/pages'
 import { relatedTools, tools, type ToolSlug } from '../../app/config/tools'
 
 test('public paths keep a trailing slash except for home', () => {
   expect(publicPath('/')).toBe('/')
   expect(publicPath('/compress-image')).toBe('/compress-image/')
   expect(publicPath('/privacy-policy/')).toBe('/privacy-policy/')
+  expect(publicPath('/compress-image//')).toBe('/compress-image/')
+  expect(publicPath('/resize-image?x=1')).toBe('/resize-image/?x=1')
+  expect(publicPath('/privacy-policy#analytics')).toBe('/privacy-policy/#analytics')
+  expect(publicPath('/#tools')).toBe('/#tools')
+  expect(publicPath('#analytics')).toBe('#analytics')
+  expect(publicPath('/assets/OFL.txt')).toBe('/assets/OFL.txt')
+  expect(publicPath('/og.png')).toBe('/og.png')
+  expect(publicPath('/_nuxt/entry.js')).toBe('/_nuxt/entry.js')
+  expect(publicPath('mailto:hello@pixprepkit.com')).toBe('mailto:hello@pixprepkit.com')
+  expect(publicPath('https://pixprepkit.com/compress-image')).toBe('https://pixprepkit.com/compress-image')
+  expect(pageKey('/compress-image/')).toBe('/compress-image')
+  expect(pageKey('/')).toBe('/')
+  for (const tool of tools) expect(tool.path).toBe('/' + tool.slug + '/')
 })
 
 test('every public page has unique title and description copy', () => {

@@ -1,8 +1,9 @@
 import items from './tools.json'
+import { publicPath } from './pages'
 
 export const tools = items.map(item => ({
   ...item,
-  path: '/' + item.slug,
+  path: publicPath('/' + item.slug),
   image: '/assets/tool-' + item.index + '.webp'
 }))
 export type Tool = typeof tools[number]

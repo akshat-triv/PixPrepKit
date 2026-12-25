@@ -199,7 +199,7 @@ test('image-first home handoff opens the compressor once', async ({ page }) => {
   await page.getByRole('button', { name: 'Open image' }).click()
   await (await chooser).setFiles('public/assets/print-1.webp')
   await page.getByRole('dialog').getByText('Compress Image').click()
-  await expect(page).toHaveURL('/compress-image')
+  await expect(page).toHaveURL('/compress-image/')
   await expect(page.locator('#preview')).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: /Try .*sample/ })).toBeVisible()

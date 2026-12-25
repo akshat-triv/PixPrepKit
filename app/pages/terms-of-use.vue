@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { publicPath } from '~/config/pages'
 import { owner } from '~/config/owner'
 
 usePageSeo('/terms-of-use')
@@ -25,7 +26,7 @@ const contents = [
 <template>
   <LegalDoc title="Terms of Use" :updated="owner.policyUpdated" :contents="contents">
     <template #lead>
-      <p>These terms apply to your use of <a :href="owner.siteUrl">pixprepkit.com</a>. Please read them before using the website. If you do not agree, please do not use PixPrepKit.</p>
+      <p>These terms apply to your use of <a :href="owner.siteUrl + '/'">pixprepkit.com</a>. Please read them before using the website. If you do not agree, please do not use PixPrepKit.</p>
     </template>
 
     <h2 id="acceptance">1. Acceptance of these terms</h2>
@@ -34,7 +35,7 @@ const contents = [
 
     <h2 id="about">2. About PixPrepKit</h2>
     <p>PixPrepKit is a collection of browser-based image editing, optimisation and document-preparation utilities. The tools currently available are free to use and do not require an account.</p>
-    <p>Processing takes place in your browser. You choose the files, review the result and decide whether to download it. The <NuxtLink to="/privacy-policy">Privacy Policy</NuxtLink> explains how the website handles information.</p>
+    <p>Processing takes place in your browser. You choose the files, review the result and decide whether to download it. The <NuxtLink :to="publicPath('/privacy-policy')">Privacy Policy</NuxtLink> explains how the website handles information.</p>
 
     <h2 id="permitted">3. Permitted use</h2>
     <p>You may use PixPrepKit for personal or commercial purposes, provided you have the rights and permissions needed for the original content. Examples include personal projects, websites, social media, marketing materials, business documents, professional design work, freelance projects and educational projects.</p>
@@ -87,7 +88,7 @@ const contents = [
     <p>PixPrepKit is not affiliated with, or endorsed by, any government authority, examination body, educational institution, bank or other organisation unless that relationship is expressly stated.</p>
 
     <h2 id="third-party">10. Third-party software and services</h2>
-    <p>The website relies on third-party infrastructure, software libraries and fonts. Those components remain subject to their own licence terms. Hosting, delivery and analytics providers are described in the <NuxtLink to="/privacy-policy">Privacy Policy</NuxtLink>.</p>
+    <p>The website relies on third-party infrastructure, software libraries and fonts. Those components remain subject to their own licence terms. Hosting, delivery and analytics providers are described in the <NuxtLink :to="publicPath('/privacy-policy')">Privacy Policy</NuxtLink>.</p>
 
     <h2 id="availability">11. Availability and changes to the service</h2>
     <p>PixPrepKit may add, change or remove tools, supported formats or processing limits. Features may be suspended or discontinued. Additional services or pricing may be introduced in the future. Uninterrupted access is not promised.</p>
@@ -102,7 +103,7 @@ const contents = [
     <p>Nothing in these terms excludes or limits liability that cannot be excluded or limited under applicable law, including liability for fraud or for death or personal injury caused by negligence where such a limitation is not allowed.</p>
 
     <h2 id="privacy">14. Privacy</h2>
-    <p>The <NuxtLink to="/privacy-policy">Privacy Policy</NuxtLink> explains how PixPrepKit handles information, including local image processing, analytics and your choices.</p>
+    <p>The <NuxtLink :to="publicPath('/privacy-policy')">Privacy Policy</NuxtLink> explains how PixPrepKit handles information, including local image processing, analytics and your choices.</p>
 
     <h2 id="law">15. Governing law</h2>
     <p>These terms are governed by the laws of India. This does not deprive you of any mandatory legal protections that apply to you under the laws of your place of residence.</p>
@@ -110,6 +111,6 @@ const contents = [
     <h2 id="changes">16. Changes and contact</h2>
     <p>These terms may be updated from time to time. The date at the top of this page shows the latest revision. Continued use of the website after an update means you should review the revised terms.</p>
     <p>{{ owner.name }}<br>{{ owner.location }}<br><a :href="'mailto:' + owner.email">{{ owner.email }}</a></p>
-    <p><NuxtLink to="/privacy-policy">Privacy Policy</NuxtLink></p>
+    <p><NuxtLink :to="publicPath('/privacy-policy')">Privacy Policy</NuxtLink></p>
   </LegalDoc>
 </template>

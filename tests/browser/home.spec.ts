@@ -82,7 +82,7 @@ for (const t of tools) {
     page.on('pageerror', (e) => errors.push(e.message))
     await page.goto('/')
     await page.locator('.tool-grid').getByText(t.name, { exact: true }).click()
-    await expect(page).toHaveURL('/' + t.slug)
+    await expect(page).toHaveURL('/' + t.slug + '/')
     await page.reload()
     await page.getByRole('button', { name: /Try .*sample/ }).click()
     const download = page.waitForEvent('download')

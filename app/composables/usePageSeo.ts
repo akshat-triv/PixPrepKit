@@ -1,8 +1,9 @@
-import { OG_IMAGE, pages, publicPath } from '~/config/pages'
+import { OG_IMAGE, pageKey, pages, publicPath } from '~/config/pages'
 import { tools } from '~/config/tools'
 
 function jsonLd(path: string, title: string, description: string, siteUrl: string) {
-  const url = siteUrl + publicPath(path)
+  const key = pageKey(path)
+  const url = siteUrl + publicPath(key)
   const image = siteUrl + OG_IMAGE.path
   const organization = {
     '@type': 'Organization',
@@ -11,7 +12,7 @@ function jsonLd(path: string, title: string, description: string, siteUrl: strin
     url: siteUrl + '/',
     logo: siteUrl + '/assets/icon-192.png',
   }
-  if (path === '/') {
+  if (key === '/') {
     return {
       '@context': 'https://schema.org',
       '@graph': [
@@ -38,7 +39,7 @@ function jsonLd(path: string, title: string, description: string, siteUrl: strin
       ],
     }
   }
-  const tool = tools.find(item => item.path === path)
+  const tool = tools.find(item => pageKey(item.path) === key)
   if (tool) {
     return {
       '@context': 'https://schema.org',
@@ -66,13 +67,14 @@ function jsonLd(path: string, title: string, description: string, siteUrl: strin
 }
 
 export function usePageSeo(path: string) {
-  const copy = pages[path]
+  const key = pageKey(path)
+  const copy = pages[key]
   const config = useRuntimeConfig()
   const indexable = String(config.public.indexable) === 'true'
   const siteUrl = String(config.public.siteUrl || '').replace(/\/$/, '')
   if (!copy) return
   const imageUrl = siteUrl ? siteUrl + OG_IMAGE.path : OG_IMAGE.path
-  const pageUrl = siteUrl ? siteUrl + publicPath(path) : publicPath(path)
+  const pageUrl = siteUrl ? siteUrl + publicPath(key) : publicPath(key)
   useSeoMeta({
     title: copy.title,
     description: copy.description,
@@ -97,7 +99,7 @@ export function usePageSeo(path: string) {
   if (indexable && siteUrl) {
     useHead({
       link: [{ rel: 'canonical', href: pageUrl }],
-      script: [{ type: 'application/ld+json', innerHTML: JSON.stringify(jsonLd(path, copy.title, copy.description, siteUrl)) }],
+      script: [{ type: 'application/ld+json', innerHTML: JSON.stringify(jsonLd(key, copy.title, copy.description, siteUrl)) }],
     })
   }
 }

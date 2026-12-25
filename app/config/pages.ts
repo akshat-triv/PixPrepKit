@@ -12,9 +12,33 @@ export const OG_IMAGE = {
   alt: 'PixPrepKit illustration: photo prints, a citrus sample and the words Image tools, made simple. Free, fast, and private. Right in your browser.',
 } as const
 
-export function publicPath(path: string) {
-  if (!path || path === '/') return '/'
-  return path.endsWith('/') ? path : path + '/'
+const FILE_PATH = /\.[a-z0-9]+$/i
+
+export function pageKey(path: string) {
+  if (!path) return '/'
+  const clean = path.split('?')[0]!.split('#')[0]!.replace(/\/+$/, '')
+  return clean || '/'
+}
+
+export function publicPath(input: string) {
+  if (!input) return '/'
+  if (input.startsWith('#') || input.startsWith('mailto:') || input.startsWith('tel:') || /^[a-z][a-z0-9+.-]*:/i.test(input) || input.startsWith('//'))
+    return input
+
+  const hashIndex = input.indexOf('#')
+  const hash = hashIndex === -1 ? '' : input.slice(hashIndex)
+  const withoutHash = hashIndex === -1 ? input : input.slice(0, hashIndex)
+  const queryIndex = withoutHash.indexOf('?')
+  const query = queryIndex === -1 ? '' : withoutHash.slice(queryIndex)
+  let path = (queryIndex === -1 ? withoutHash : withoutHash.slice(0, queryIndex)).replace(/\/{2,}/g, '/')
+  if (!path.startsWith('/')) return input
+
+  const leaf = path.split('/').pop() || ''
+  if (path !== '/' && (FILE_PATH.test(leaf) || path.startsWith('/_nuxt/') || path.startsWith('/assets/')))
+    return path + query + hash
+
+  if (path !== '/' && !path.endsWith('/')) path += '/'
+  return (path || '/') + query + hash
 }
 
 export const pages: Record<string, PageCopy> = {
