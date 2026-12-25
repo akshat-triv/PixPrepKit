@@ -1,4 +1,4 @@
-import { test, expect } from './ready'
+import { test, expect, type Page } from './ready'
 import tools from '../../app/config/tools.json' with { type: 'json' }
 
 const routes = ['/', ...tools.map((tool) => '/' + tool.slug), '/privacy-policy', '/terms-of-use']
@@ -27,4 +27,51 @@ test('related links, missing route and phone width stay usable', async ({ page }
   const missing = await page.goto('/not-a-tool')
   expect(missing?.status()).toBe(404)
   await expect(page.getByRole('link', { name: 'PixPrepKit' })).toBeVisible()
+})
+
+async function expectLandingInfo(page: Page) {
+  await expect(page.getByRole('heading', { level: 2, name: 'Common questions' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Related tools' })).toBeVisible()
+  await expect(page.locator('.tool-guidance')).toBeVisible()
+}
+
+test('tool landing guidance, faq and related cards stay visible while editing', async ({ page }) => {
+  await page.goto('/compress-image')
+  await expect(page.getByRole('heading', { level: 2, name: 'Which setting should I use?' })).toBeVisible()
+  await expectLandingInfo(page)
+  const first = page.locator('.faq-item').first()
+  await expect(first).not.toHaveAttribute('open', '')
+  await first.locator('summary').click()
+  await expect(first).toHaveAttribute('open', '')
+  await page.locator('.faq-item').nth(1).locator('summary').click()
+  await expect(page.locator('.faq-item[open]')).toHaveCount(2)
+  await first.locator('summary').press('Enter')
+  await expect(first).not.toHaveAttribute('open', '')
+  await expect(page.locator('.faq-item').nth(1)).toHaveAttribute('open', '')
+  await expect(page.getByRole('navigation', { name: 'Related tools' }).getByRole('link', { name: 'Convert Image' })).toBeVisible()
+  await page.getByRole('button', { name: /Try .*sample/ }).click()
+  await expect(page.locator('#preview')).toBeVisible()
+  await expectLandingInfo(page)
+  await expect(page.locator('.faq-item').nth(1)).toHaveAttribute('open', '')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  await download
+  await expect(page.locator('.result')).toBeVisible()
+  await expectLandingInfo(page)
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await expect(page.getByRole('button', { name: /Try .*sample/ })).toBeVisible()
+  await expectLandingInfo(page)
+})
+
+test('every tool keeps landing sections visible after sample and reset', async ({ page }) => {
+  for (const tool of tools) {
+    await page.goto('/' + tool.slug)
+    await expectLandingInfo(page)
+    await page.getByRole('button', { name: /Try .*sample/ }).click()
+    await expect(page.locator('#preview, .item').first()).toBeVisible()
+    await expectLandingInfo(page)
+    await page.getByRole('button', { name: 'Start over' }).click()
+    await expect(page.getByRole('button', { name: /Try .*sample/ })).toBeVisible()
+    await expectLandingInfo(page)
+  }
 })

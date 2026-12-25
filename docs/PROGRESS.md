@@ -2,9 +2,9 @@
 
 **Current task** Phase 5 owner launch. The production site is live at `https://pixprepkit.com`.
 
-**Last completed** Tightened legal contents heading spacing, opened list-item gaps, and added container padding.
+**Last completed** Tool-page guidance, FAQ and related tools now stay visible while an image is selected or being edited.
 
-**Next action** Owner should review the rewritten legal pages, deploy them, then submit Search Console and smoke-test live tools. Do not enable ads. Canonical URLs and the sitemap still omit the trailing slash that GitHub Pages adds.
+**Next action** Owner should review the tool-page copy, then deploy. Search Console and live smoke tests remain open. Do not enable ads. Canonical URLs and the sitemap still omit the trailing slash that GitHub Pages adds.
 
 ## Log format
 
@@ -36,3 +36,5 @@ After each slice update the three fields above and append a row. Preserve prior 
 | Legal rewrite | Rewrote `/privacy-policy` and `/terms-of-use` with `LegalDoc.vue`, storage and provider tables, analytics preference controls, and confirmed operator details. Removed portfolio link and drafting notes. | `npm run verify`: 37 unit, 54 browser. `npm run generate:release` passed. Local preview kept Umami unloaded on `127.0.0.1`. Opt-out persisted after refresh. | Owner review, deploy, Search Console. Trailing-slash canonical mismatch remains. |
 | Legal contents | `LegalDoc.vue` contents is now a column flex list of links with no ordered-list numbers. | Policy browser tests passed. Checked both legal pages in light and dark mode. | Owner review and deploy. |
 | Legal contents spacing | `main.scss` legal contents: smaller heading gap, 10px item gap, 24px 28px padding. Overrode header `nav` gap that had been stretching the block. | `npm run verify`: 37 unit, 54 browser. Checked both legal pages at desktop, phone, light and dark. | Owner review and deploy. |
+| Tool landing information | Shared `ToolCard.vue` on the homepage and related tools. Tool pages now show guidance cards, a `details` FAQ accordion and two related tools, hidden while editing. Copy lives in `app/config/tool-info.ts`. | `npm run verify` check passed: lint, typecheck, 38 unit, generate. Playwright 55 passed after one unrelated crop flake on the first full run. Homepage geometry and pixels still matched. | Owner copy review and deploy. |
+| Tool info stays visible | `ToolWorkspace.vue` always renders `ToolGuide`. Removed the editing-only `v-if` and the `setToolLoaded` wiring in `EditorChrome.vue`. FAQ open state is kept because the accordion stays mounted. Crop tests now target the ratio control and wait for the sample size. | `npm run verify`: lint, typecheck, 38 unit, generate, 56 Chromium passed. All eight tools kept guidance, FAQ and related tools after file pick, drop, paste, sample, download and reset. | Owner copy review and deploy. |
