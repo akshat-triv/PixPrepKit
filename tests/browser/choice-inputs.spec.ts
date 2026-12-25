@@ -1,6 +1,21 @@
 import { test, expect, type Page } from './ready'
 
-const brand = 'rgb(255, 91, 36)'
+const lightChecked = 'rgb(25, 25, 25)'
+const darkChecked = 'rgb(246, 246, 244)'
+const lightTick = 'rgb(246, 246, 244)'
+const darkTick = 'rgb(25, 25, 25)'
+
+async function isDark(page: Page) {
+  return (await page.locator('html').getAttribute('data-theme')) === 'dark'
+}
+
+async function checkedColor(page: Page) {
+  return (await isDark(page)) ? darkChecked : lightChecked
+}
+
+async function tickColor(page: Page) {
+  return (await isDark(page)) ? darkTick : lightTick
+}
 
 async function openTool(page: Page, path: string) {
   await page.goto(path)
@@ -27,14 +42,22 @@ async function radioMark(page: Page, name: string) {
 
 async function expectCheckedRadio(page: Page, name: string) {
   const mark = await radioMark(page, name)
+  const color = await checkedColor(page)
   expect(mark.backgroundColor).toBe('rgba(0, 0, 0, 0)')
   expect(mark.backgroundImage).toContain('radial-gradient')
-  expect(mark.backgroundImage).toContain(brand)
-  expect(mark.borderColor).toBe(brand)
+  expect(mark.backgroundImage).toContain(color)
+  expect(mark.borderColor).toBe(color)
   expect(mark.afterContent).toBe('none')
 }
 
-test('custom checkbox and radio controls keep native roles and brand checked color', async ({ page }) => {
+async function checkboxTick(page: Page, name: string) {
+  return page.getByLabel(name, { exact: true }).locator('xpath=ancestor::label[1]').locator('.choice-mark').evaluate((el) => {
+    const after = getComputedStyle(el, '::after')
+    return after.borderRightColor
+  })
+}
+
+test('custom checkbox and radio controls keep native roles and theme checked color', async ({ page }) => {
   await openTool(page, '/compress-image')
 
   const quality = page.getByRole('radio', { name: 'Quality' })
@@ -55,7 +78,8 @@ test('custom checkbox and radio controls keep native roles and brand checked col
   await expect(custom).not.toBeChecked()
   await custom.check()
   await expect(custom).toBeChecked()
-  expect(await markColor(page, 'Custom size')).toBe(brand)
+  expect(await markColor(page, 'Custom size')).toBe(await checkedColor(page))
+  expect(await checkboxTick(page, 'Custom size')).toBe(await tickColor(page))
   await custom.uncheck()
   await expect(custom).not.toBeChecked()
 
@@ -64,11 +88,11 @@ test('custom checkbox and radio controls keep native roles and brand checked col
   await expect(quality).toBeChecked()
 })
 
-test('range inputs use the brand color and stay adjustable', async ({ page }) => {
+test('range inputs use the theme button color and stay adjustable', async ({ page }) => {
   await openTool(page, '/compress-image')
   const quality = page.getByRole('slider', { name: 'Quality' })
   await expect(quality).toBeVisible()
-  expect(await quality.evaluate((el) => getComputedStyle(el).accentColor)).toBe(brand)
+  expect(await quality.evaluate((el) => getComputedStyle(el).accentColor)).toBe(await checkedColor(page))
   expect(await quality.evaluate((el) => getComputedStyle(el).appearance)).toBe('none')
   await expect(quality).toHaveValue('80')
   expect(await quality.evaluate((el) => el.style.getPropertyValue('--range-progress'))).toBe('77.77777777777779%')
@@ -79,7 +103,7 @@ test('range inputs use the brand color and stay adjustable', async ({ page }) =>
 
   await page.getByRole('button', { name: 'Switch to dark mode' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  expect(await quality.evaluate((el) => getComputedStyle(el).accentColor)).toBe(brand)
+  expect(await quality.evaluate((el) => getComputedStyle(el).accentColor)).toBe(await checkedColor(page))
 })
 
 test('custom controls work in dark mode and on other tools', async ({ page }) => {
@@ -94,17 +118,21 @@ test('custom controls work in dark mode and on other tools', async ({ page }) =>
   await expectCheckedRadio(page, 'Percentage')
 
   await page.goto('/convert-image')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.getByRole('button', { name: /Try .*sample/ }).click()
   await page.getByRole('checkbox', { name: 'Keep the original file when it is already the selected format' }).check()
-  expect(await markColor(page, 'Keep the original file when it is already the selected format')).toBe(brand)
+  expect(await markColor(page, 'Keep the original file when it is already the selected format')).toBe(await checkedColor(page))
+  expect(await checkboxTick(page, 'Keep the original file when it is already the selected format')).toBe(await tickColor(page))
 
   await page.goto('/combine-images')
   await page.getByRole('button', { name: /Try .*sample/ }).click()
   await expect(page.getByRole('checkbox', { name: 'Transparent background' })).toBeChecked()
-  expect(await markColor(page, 'Transparent background')).toBe(brand)
+  expect(await markColor(page, 'Transparent background')).toBe(await checkedColor(page))
+  expect(await checkboxTick(page, 'Transparent background')).toBe(await tickColor(page))
 
   await page.goto('/remove-background')
   await page.getByRole('button', { name: /Try .*sample/ }).click()
   await page.getByRole('checkbox', { name: 'Replace with solid color' }).check()
-  expect(await markColor(page, 'Replace with solid color')).toBe(brand)
+  expect(await markColor(page, 'Replace with solid color')).toBe(await checkedColor(page))
+  expect(await checkboxTick(page, 'Replace with solid color')).toBe(await tickColor(page))
 })

@@ -19,6 +19,7 @@
 - The range fill and unfilled track now use the same 8px height. A 1px track border had made the orange fill look thinner.
 - SEO social tags now include a 1200×630 `/og.png` card for Open Graph and Twitter, plus JSON-LD, apple-touch icons and trailing-slash canonicals. `npm run verify` on 26 December 2026: 47 unit tests and 59 Chromium tests passed. Preview remains `noindex`.
 - Internal page URLs now end with a trailing slash in generated HTML, client navigation, canonical tags, Open Graph URLs, JSON-LD and the sitemap. `npm run verify` on 26 December 2026: 47 unit tests and 60 Chromium tests passed. Preview remains `noindex`.
+- Custom checkboxes, radios and range sliders now use the theme button colors. Checked marks follow `--btn`, and the checkbox tick follows `--btn-text`. `npm run verify` on 26 December 2026: 47 unit tests and 60 Chromium tests passed.
 
 ## What remains incomplete
 
