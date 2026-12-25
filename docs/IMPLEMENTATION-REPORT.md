@@ -13,6 +13,7 @@
 - Owner-requested launch engineering: `.github/workflows/pages.yml` generates the static release and deploys `.output/public` to GitHub Pages. Umami Cloud is enabled only in that release build, loaded by the client plugin after hostname, DNT, GPC and opt-out checks. Production policy pages use effective date 2026-12-25.
 - Production is live at `https://pixprepkit.com`. GitHub Pages deploy [run 51779012227](https://github.com/akshat-triv/PixPrepKit/actions/runs/51779012227) succeeded for commit `21cf8bb`. Public DNS uses Cloudflare nameservers `june.ns.cloudflare.com` and `salvador.ns.cloudflare.com`. HTTPS homepage, eleven routes, 404, robots, sitemap, canonical tags and `index,follow` were observed on 25 December 2026.
 - Privacy Policy and Terms of Use were rewritten on 25 December 2026. The public pages now describe browser-local processing, GitHub Pages, Cloudflare, Umami Cloud Hobby retention of six months, local preference keys and the analytics opt-out. Drafting notes and the personal portfolio link were removed.
+- Tool pages keep guidance cards, the FAQ accordion and related tools visible below the workspace during editing. `npm run verify` on 25 December 2026: 38 unit tests and 56 Chromium tests passed.
 
 ## What remains incomplete
 

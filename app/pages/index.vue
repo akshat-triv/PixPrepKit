@@ -61,10 +61,7 @@ onBeforeUnmount(resetChoice)
         </div>
       </div>
       <div class="tool-grid" :class="{ list: view === 'list' }">
-        <NuxtLink v-for="tool in tools" :key="tool.slug" class="tool" :to="tool.path" no-prefetch>
-          <img :src="tool.image" width="50" height="50" alt="">
-          <div><h3>{{ tool.name }}</h3><p>{{ tool.description }}</p></div>
-        </NuxtLink>
+        <ToolCard v-for="tool in tools" :key="tool.slug" :tool="tool" />
       </div>
     </section>
     <input ref="picker" type="file" multiple accept="image/jpeg,image/png,image/webp" hidden @change="picked">

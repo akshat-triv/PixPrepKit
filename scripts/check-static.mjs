@@ -24,7 +24,10 @@ for (const slug of routes) {
     assert.equal((html.match(/class="tool"/g) || []).length, 8)
     for (const t of tools) assert(html.includes('href="/' + t.slug + '"'), t.slug)
   } else if (tools.some((t) => t.slug === slug)) {
-    assert.match(html, /How to use this tool/)
+    assert.match(html, /Common questions/)
+    assert.match(html, /Related tools/)
+    assert.match(html, /<details[\s>]/)
+    assert.doesNotMatch(html, /How to use this tool/)
   }
 }
 assert(existsSync(root + '404.html'))

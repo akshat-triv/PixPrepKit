@@ -1,0 +1,499 @@
+import type { ToolSlug } from './tools'
+
+export interface ToolGuideCard {
+  icon: string
+  title: string
+  body: string
+}
+
+export interface FaqPart {
+  text: string
+  href?: string
+}
+
+export interface ToolFaqItem {
+  q: string
+  a: FaqPart[]
+}
+
+export interface ToolInfo {
+  description: string
+  heading: string
+  cards: ToolGuideCard[]
+  faqs: ToolFaqItem[]
+}
+
+const text = (value: string): FaqPart => ({ text: value })
+const link = (label: string, href: string): FaqPart => ({ text: label, href })
+
+export const toolInfo: Record<ToolSlug, ToolInfo> = {
+  'compress-image': {
+    description: 'Reduce file size or set a limit for each image.',
+    heading: 'Which setting should I use?',
+    cards: [
+      {
+        icon: 'sliders',
+        title: 'Quality',
+        body: 'For photos you want to share. Start at 80% and check the detail in the preview. Lower the slider only if the file is still larger than you need.',
+      },
+      {
+        icon: 'file',
+        title: 'Maximum size',
+        body: 'For forms with a file size limit. If the form says 100 KB or less, enter 100 KB. That limit means at most 100,000 bytes.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'How can I compress an image to 100 KB?',
+        a: [
+          text('Choose Maximum size, then pick the 100 KB preset or enter a custom limit. Download the result and check the reported size. If the target is not met, try '),
+          link('Resize Image', '/resize-image'),
+          text(' first, or allow smaller dimensions so the tool can reduce width and height as well as quality.'),
+        ],
+      },
+      {
+        q: 'Why is my image still larger than the selected limit?',
+        a: [
+          text('A very detailed or already large photograph may not fit the budget at the current dimensions. The tool reports when a target is not met rather than claiming success. Resize the image, choose JPG or WebP, or allow smaller dimensions and try again.'),
+        ],
+      },
+      {
+        q: 'Will compressing an image reduce its quality?',
+        a: [
+          text('JPG and WebP compression is lossy, so some detail can change. PNG stays lossless. Keep the original format when you need a closer match, and compare the preview before you use the file.'),
+        ],
+      },
+      {
+        q: 'Does compression change image dimensions?',
+        a: [
+          text('Not unless you allow smaller dimensions in maximum-size mode and the original size cannot meet the limit. Quality mode keeps the width and height as they are.'),
+        ],
+      },
+      {
+        q: 'Why is my PNG file still large after compression?',
+        a: [
+          text('PNG is saved losslessly here, so reducing quality does not apply. Convert the photograph to JPG or WebP if a smaller file matters more than keeping every pixel value. Use PNG when you need sharp graphics or transparency.'),
+        ],
+      },
+      {
+        q: 'Can I compress several images at once?',
+        a: [
+          text('Yes. You can add up to 20 still JPG, PNG or WebP files, each up to 25 MB. Each image is compressed with the same settings, and you can download the results separately.'),
+        ],
+      },
+    ],
+  },
+  'resize-image': {
+    description: 'Change pixel dimensions or scale by percentage.',
+    heading: 'How should I resize my image?',
+    cards: [
+      {
+        icon: 'ruler',
+        title: 'Pixel dimensions',
+        body: 'Use pixels when a form, website or print layout asks for an exact width or height, such as 1200 px wide. Keep aspect ratio on unless you have a reason to change the shape.',
+      },
+      {
+        icon: 'percent',
+        title: 'Percentage',
+        body: 'Use percentage when you want a smaller or larger copy without calculating pixels. A 400 × 200 image at 50% becomes 200 × 100 when the proportions stay the same.',
+      },
+      {
+        icon: 'ratio',
+        title: 'Aspect ratio',
+        body: 'Keep aspect ratio to avoid stretching faces or logos. Stretching is available for a single image, or for a batch when you turn on Stretch to exact size. Enlargement stays off unless you allow it.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'Will resizing make my photo look sharper?',
+        a: [
+          text('No. Making an image larger cannot add real detail. Enlargement is off by default, so a smaller source stays at its original size unless you allow it.'),
+        ],
+      },
+      {
+        q: 'What happens if I set both width and height?',
+        a: [
+          text('With one image and Keep aspect ratio on, the tool follows the width you last changed and calculates the matching height. Turn the lock off only if you need an exact box and accept a possible change in proportions.'),
+        ],
+      },
+      {
+        q: 'How does batch resizing work?',
+        a: [
+          text('Each image is fitted inside the width and height you enter, unless you choose Stretch to exact size. That keeps mixed portrait and landscape photos from being distorted. Percentage mode scales every image by the same amount.'),
+        ],
+      },
+      {
+        q: 'Should I resize before compressing?',
+        a: [
+          text('Often yes. If a file must stay under a strict limit such as 50 KB, reducing dimensions first usually helps more than quality alone. After resizing, use '),
+          link('Compress Image', '/compress-image'),
+          text(' if you still need a smaller file.'),
+        ],
+      },
+      {
+        q: 'What is the largest size I can use?',
+        a: [
+          text('Width and height can be up to 8192 px, within the shared 32 megapixel limit. Very large outputs can fail on a device with limited memory, so use the smallest size that still looks right.'),
+        ],
+      },
+    ],
+  },
+  'convert-image': {
+    description: 'Convert still JPG, PNG and WebP files.',
+    heading: 'Which image format should I choose?',
+    cards: [
+      {
+        icon: 'photo',
+        title: 'JPG',
+        body: 'Best for photographs. JPG files are usually smaller than PNG, but they are lossy and cannot store transparency. Transparent pixels are filled with the background colour you choose.',
+      },
+      {
+        icon: 'layers',
+        title: 'PNG',
+        body: 'Best for logos, screenshots, diagrams and images that need a transparent background. PNG is lossless, so the quality slider does not apply and the file may stay larger.',
+      },
+      {
+        icon: 'spark',
+        title: 'WebP',
+        body: 'Best when you want a compact web image and the destination accepts WebP. You can keep transparency and adjust quality. Some older apps still expect JPG or PNG.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'When should I convert PNG to JPG?',
+        a: [
+          text('Convert a photograph from PNG to JPG when you need a smaller file and do not need transparency. Choose a fill colour first if the PNG has transparent areas, because JPG cannot keep them.'),
+        ],
+      },
+      {
+        q: 'Why did my transparent background become white?',
+        a: [
+          text('JPG has no transparency. The tool fills those pixels with the JPEG background colour, which starts as white. Save as PNG or WebP if you need to keep a transparent background.'),
+        ],
+      },
+      {
+        q: 'Does converting change the image size in pixels?',
+        a: [
+          text('No. Conversion keeps the width and height. If you also need different dimensions, use '),
+          link('Resize Image', '/resize-image'),
+          text(' before or after converting.'),
+        ],
+      },
+      {
+        q: 'What does “keep the original file” do?',
+        a: [
+          text('If the image is already in the format you selected, this option downloads the original file instead of encoding it again. Metadata in that original file may remain. Leave the option off if you want a newly encoded copy.'),
+        ],
+      },
+      {
+        q: 'Can I convert HEIC, GIF or SVG files?',
+        a: [
+          text('No. This tool accepts still JPG, PNG and WebP images only. Animated files are not supported. Convert those files in another app first if you need to use them here.'),
+        ],
+      },
+      {
+        q: 'Should I convert before removing a background?',
+        a: [
+          text('You can start with JPG, PNG or WebP. After you remove a solid background, save as PNG or WebP if you need transparency. '),
+          link('Remove Background', '/remove-background'),
+          text(' matches a chosen colour; it does not recognise people or objects.'),
+        ],
+      },
+    ],
+  },
+  'crop-image': {
+    description: 'Trim to a size, shape or aspect ratio.',
+    heading: 'Which aspect ratio should I use?',
+    cards: [
+      {
+        icon: 'square',
+        title: 'Square 1:1',
+        body: 'Useful for profile photos, product thumbnails and many social posts. Keep the subject near the centre if the crop will later appear in a circle.',
+      },
+      {
+        icon: 'crop',
+        title: 'Portrait and landscape',
+        body: '4:5 suits many portrait posts. 16:9 and 3:2 suit wide photos and video stills. 9:16 is a tall frame for stories and phone screens.',
+      },
+      {
+        icon: 'ratio',
+        title: 'Freeform or original',
+        body: 'Use freeform when you only need to remove extra space. Original keeps the current proportions while you move or resize the crop box. You can also type exact pixel values.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'Does cropping change the rest of the photo?',
+        a: [
+          text('Cropping keeps the pixels inside the box and discards the rest. It does not stretch the remaining area. If you need a specific pixel size after cropping, use '),
+          link('Resize Image', '/resize-image'),
+          text('.'),
+        ],
+      },
+      {
+        q: 'Why did my crop reset after rotating?',
+        a: [
+          text('Rotation and flips change the image orientation, so the crop box is reset and a message is shown. Crop after you have the image the right way up.'),
+        ],
+      },
+      {
+        q: 'Can I crop to an exact width and height?',
+        a: [
+          text('Yes. Enter X, Y, width and height in pixels. Choose a ratio preset first if the output must stay square, 16:9 or another fixed shape, then adjust the position.'),
+        ],
+      },
+      {
+        q: 'Which format should I save after cropping?',
+        a: [
+          text('PNG is the default and keeps transparency. Use JPG for a smaller photograph with no transparency, or WebP if the destination accepts it.'),
+        ],
+      },
+      {
+        q: 'Can I crop several images in one go?',
+        a: [
+          text('No. Crop Image works with one image at a time so you can place the box carefully. Open the next file after you download the current crop.'),
+        ],
+      },
+    ],
+  },
+  'image-to-pdf': {
+    description: 'Turn one or more images into a single PDF.',
+    heading: 'Preparing images for a PDF',
+    cards: [
+      {
+        icon: 'stack',
+        title: 'Page order',
+        body: 'Each image becomes one page, in the order shown in the list. Move pages up or down before you download. A file that cannot be read blocks export until you remove it.',
+      },
+      {
+        icon: 'file',
+        title: 'Page size and orientation',
+        body: 'A4 and US Letter are the usual print sizes. Auto orientation follows each image. Fit image at 96 ppi sizes the page to the photo instead of a standard sheet.',
+      },
+      {
+        icon: 'ruler',
+        title: 'Margins and readability',
+        body: 'The default 10 mm margin keeps content away from the edge. Images keep their aspect ratio and sit on a white page. Very small text in a photo may still be hard to read after fitting.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'Can I combine several photos into one PDF?',
+        a: [
+          text('Yes. Add up to 20 still images. Each one is placed on its own page. If you instead want the photos joined into a single image, use '),
+          link('Combine Images', '/combine-images'),
+          text('.'),
+        ],
+      },
+      {
+        q: 'Should I use A4 or US Letter?',
+        a: [
+          text('Use the paper size expected by the printer or the person receiving the file. A4 is common in much of the world; US Letter is common in the United States and Canada.'),
+        ],
+      },
+      {
+        q: 'Why is there white space around my image?',
+        a: [
+          text('The image is fitted inside the page and margins without stretching. A photo with different proportions from the page will leave space on two sides. Reduce the margin if you need the image larger.'),
+        ],
+      },
+      {
+        q: 'Will the PDF stay small enough to email?',
+        a: [
+          text('The PDF size depends on the images you add. If the file is too large, compress or resize the photos first with '),
+          link('Compress Image', '/compress-image'),
+          text(', then create the PDF again.'),
+        ],
+      },
+      {
+        q: 'What happens if one image cannot be opened?',
+        a: [
+          text('That page is marked as invalid and Download stays unavailable until you remove or replace the file. Other valid pages are kept so you do not have to start again.'),
+        ],
+      },
+    ],
+  },
+  'combine-images': {
+    description: 'Join images side by side or stacked.',
+    heading: 'How should I arrange my images?',
+    cards: [
+      {
+        icon: 'columns',
+        title: 'Side by side',
+        body: 'Place images in a horizontal row. This suits before-and-after pairs, comparison shots and wide banners. Images keep their original size unless you resize them first.',
+      },
+      {
+        icon: 'stack',
+        title: 'Top to bottom',
+        body: 'Stack images in a vertical column. This is useful for long instructions, comic strips or screenshots that should be read in order.',
+      },
+      {
+        icon: 'sliders',
+        title: 'Gap, padding and alignment',
+        body: 'Gap adds space between images. Padding adds space around the outside. Alignment places shorter images at the start, centre or end of the row or column.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'Why do my images look different sizes?',
+        a: [
+          text('Combine Images keeps each photo’s original pixel size. Resize them first with '),
+          link('Resize Image', '/resize-image'),
+          text(' if you want matching heights in a row or matching widths in a stack.'),
+        ],
+      },
+      {
+        q: 'How many images do I need?',
+        a: [
+          text('Add at least two valid images. You can include up to 20. Download stays unavailable until two or more files can be used and none of the selected files are in error.'),
+        ],
+      },
+      {
+        q: 'Can I change the order?',
+        a: [
+          text('Yes. Use Move up and Move down in the list. The preview follows that order, from left to right or from top to bottom.'),
+        ],
+      },
+      {
+        q: 'How do I keep a transparent background?',
+        a: [
+          text('Turn on Transparent background and save as PNG or WebP. JPG cannot store transparency, so a solid background colour is used instead.'),
+        ],
+      },
+      {
+        q: 'Can I put the combined image into a PDF?',
+        a: [
+          text('Yes. Download the combined image, then open '),
+          link('Image to PDF', '/image-to-pdf'),
+          text(' if you need a printable page. Combining first is useful when several photos should appear together on one page.'),
+        ],
+      },
+    ],
+  },
+  'watermark-image': {
+    description: 'Add a visual signature, logo or text overlay.',
+    heading: 'Signatures and watermarks',
+    cards: [
+      {
+        icon: 'pen',
+        title: 'Visual signatures',
+        body: 'Draw, upload or type a signature and place it on an image you are authorised to sign. This is a picture of a signature on the photo. It is not identity verification, a digital certificate or a guarantee of legal effect.',
+      },
+      {
+        icon: 'stamp',
+        title: 'Watermarks',
+        body: 'Add text or a logo to mark ownership or draft status. Place one overlay and adjust the size so it stays readable without covering the subject.',
+      },
+      {
+        icon: 'sliders',
+        title: 'Placement and opacity',
+        body: 'Drag the overlay or use the nine position presets. Lower opacity to keep the photo readable. A margin keeps the mark away from the edge. Opacity 0 leaves a lossless PNG unchanged.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'Is a signature added here a legal digital signature?',
+        a: [
+          text('No. The tool draws a visual mark on the image. It does not verify who signed, create a cryptographic signature or prove that a document is authentic. Use it only on images you are authorised to sign.'),
+        ],
+      },
+      {
+        q: 'How can I sign a scanned signature?',
+        a: [
+          text('Choose Sign, then upload a photo of the signature. Optional paper cleanup can remove a pale background, but a high tolerance can also fade light strokes. Check the preview before you download.'),
+        ],
+      },
+      {
+        q: 'Will the watermark stay visible on every photo?',
+        a: [
+          text('The same size, opacity and position are applied to each image in the batch. Preview another image in the list if some photos are much lighter or darker than the first.'),
+        ],
+      },
+      {
+        q: 'Should I save as PNG or JPG?',
+        a: [
+          text('PNG keeps sharp text and any transparency in a logo. JPG is smaller for photographs but can soften thin strokes. Check a thin signature after export if the mark must stay crisp.'),
+        ],
+      },
+      {
+        q: 'Do my signature strokes leave this device?',
+        a: [
+          text('Drawing, typing and placing a signature happen in this browser. The overlay is not sent to a server for processing. Clear the tool with Start over when you have finished with a confidential image.'),
+        ],
+      },
+      {
+        q: 'Can I put a signed image into a PDF?',
+        a: [
+          text('Yes. Download the signed image, then add it to '),
+          link('Image to PDF', '/image-to-pdf'),
+          text(' if you need a document page. The PDF still contains only the visual overlay.'),
+        ],
+      },
+    ],
+  },
+  'remove-background': {
+    description: 'Erase a solid colour background.',
+    heading: 'What images work best?',
+    cards: [
+      {
+        icon: 'contrast',
+        title: 'Solid backgrounds',
+        body: 'This tool matches a chosen colour. It works best on a plain studio, paper or screenshot background. Busy scenes, hair and similar colours are harder and usually need the brush.',
+      },
+      {
+        icon: 'spark',
+        title: 'Contrast with the subject',
+        body: 'A subject that is clearly different from the background is easier to keep. If clothing or a product matches the backdrop, lower the tolerance or restore those pixels after selection.',
+      },
+      {
+        icon: 'layers',
+        title: 'Transparency and export',
+        body: 'Leave the background transparent and save PNG, or replace it with a solid colour and save JPG, PNG or WebP. The checkerboard is only a preview; it is not part of the download.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'Does this tool detect people or objects automatically?',
+        a: [
+          text('No. It matches the colour you pick. Connected to edges removes matching pixels that touch the border. All matching pixels can also remove islands of that colour inside the subject. Connected to click starts from the point you choose.'),
+        ],
+      },
+      {
+        q: 'Why did part of my subject disappear?',
+        a: [
+          text('The subject may contain colours close to the background. Lower the tolerance, switch away from All matching pixels, or use the restore brush. The preview note is a reminder that this is colour matching, not subject recognition.'),
+        ],
+      },
+      {
+        q: 'How should I handle hair, shadows or uneven lighting?',
+        a: [
+          text('Start with Connected to edges, raise softness slightly, then tidy leftovers with the erase and restore brushes. Shadows that are a different shade from the picked colour may remain until you erase them.'),
+        ],
+      },
+      {
+        q: 'Which format should I download?',
+        a: [
+          text('Use PNG when you need a transparent background. If you replace the background with a solid colour, JPG or WebP can be smaller. '),
+          link('Convert Image', '/convert-image'),
+          text(' can change the format later if needed.'),
+        ],
+      },
+      {
+        q: 'Why was my image rejected?',
+        a: [
+          text('Background removal accepts one still image up to 4096 px per side and 8 megapixels. Resize a larger photo first with '),
+          link('Resize Image', '/resize-image'),
+          text(', then try again.'),
+        ],
+      },
+      {
+        q: 'Can I add a watermark after removing the background?',
+        a: [
+          text('Yes. Download a PNG with transparency, then open '),
+          link('Sign & Watermark', '/watermark-image'),
+          text(' if you need a logo or text overlay on the cut-out image.'),
+        ],
+      },
+    ],
+  },
+}
