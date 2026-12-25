@@ -100,13 +100,30 @@ Production release values in the Pages workflow:
 
 The site ID is a public tracking identifier. It is not an admin credential. Local `npm run generate` still keeps indexing and analytics off. Do not paste the raw Umami snippet into `nuxt.config.ts`; the client plugin loads the tracker only after the hostname, DNT, GPC and opt-out gates pass.
 
+## Live production record (25 December 2026)
+
+The owner reported a successful deploy and a configured custom domain. Observed public state:
+
+- Production URL: `https://pixprepkit.com`
+- Host: GitHub Pages, fronted by Cloudflare proxy
+- Source: `akshat-triv/PixPrepKit` `main`, commit `21cf8bb`
+- Pages workflow: [Deploy GitHub Pages run 51779012227](https://github.com/akshat-triv/PixPrepKit/actions/runs/51779012227) succeeded
+- Public nameservers: `june.ns.cloudflare.com`, `salvador.ns.cloudflare.com`
+- Public apex A records: `104.21.19.106`, `172.67.185.246` (Cloudflare proxy addresses)
+- HTTPS homepage: 200, `index,follow`, canonical `https://pixprepkit.com/`
+- Tool and policy URLs: GitHub Pages 301s `/compress-image` to `/compress-image/`; the followed pages returned 200 with matching canonicals
+- Missing path `/not-a-tool`: 404
+- `robots.txt` and `sitemap.xml`: canonical `https://pixprepkit.com` URLs for the eleven routes
+- Policy pages: effective date `2026-12-25`; Privacy Policy describes GitHub Pages and Umami Cloud
+- `https://akshat-triv.github.io/PixPrepKit/` redirects to the custom domain
+- Open items: Search Console, live download/phone checks, Umami dashboard confirmation, HTTP-to-HTTPS redirect (`http://pixprepkit.com/` returned 200), and `www` (`https://www.pixprepkit.com/` returned 404)
+
 Owner steps that remain outside the repository:
 
-1. In the GitHub repository, set Settings → Pages → Source to GitHub Actions.
-2. Set the custom domain to `pixprepkit.com`. Project Pages URLs under `/PixPrepKit/` break root asset paths, so the custom domain is required.
-3. Point the domain at GitHub Pages. Apex `A` records are `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`. Optional `AAAA` records are `2606:50c0:8000::153` through `2606:50c0:8003::153`. A `www` host should `CNAME` to `akshat-triv.github.io`.
-4. If Cloudflare is the DNS host, keep those records DNS-only until GitHub has issued the certificate. Confirm the registrar nameservers actually delegate to Cloudflare; public `NS` answers must match the Cloudflare zone.
-5. After the first successful Pages deploy, smoke-test `https://pixprepkit.com`, every tool URL, `/privacy-policy`, `/terms-of-use`, a missing path, downloads, canonical tags and the sitemap. Then verify Umami on the canonical host only.
+1. Keep GitHub Pages Source set to GitHub Actions and the custom domain set to `pixprepkit.com`.
+2. Keep Cloudflare as the DNS host. Apex records currently resolve through the Cloudflare proxy rather than the GitHub Pages origin IPs.
+3. After each production deploy, smoke-test `https://pixprepkit.com`, every tool URL, `/privacy-policy`, `/terms-of-use`, a missing path, downloads, canonical tags and the sitemap. Then verify Umami on the canonical host only.
+4. Add Search Console, HTTPS redirect and `www` handling when ready.
 
 If the host later moves to Cloudflare Workers Static Assets, keep one public origin and reuse the same `generate:release` output. Do not serve GitHub Pages and Workers as two indexable copies of the same site.
 
@@ -156,12 +173,12 @@ Apply for AdSense only once comfortable with site value/quality and owner's pref
 
 ## Developer handoff record
 
-- Final brand/domain:
-- Owner-approved privacy/terms revision and date:
-- Hosting selection and production URL:
-- Release commit/build:
-- Preview verified nonindexable:
-- Search Console verification/sitemap date:
-- Analytics enabled (yes/no; provider settings):
-- Baseline date and traffic:
-- 28-day average pageviews/AdSense decision:
+- Final brand/domain: PixPrepKit, `https://pixprepkit.com`
+- Owner-approved privacy/terms revision and date: production pages use effective date `2026-12-25`
+- Hosting selection and production URL: GitHub Pages with Cloudflare DNS/proxy, `https://pixprepkit.com`
+- Release commit/build: `21cf8bb`, [Pages run 51779012227](https://github.com/akshat-triv/PixPrepKit/actions/runs/51779012227)
+- Preview verified nonindexable: local `npm run generate` remains `noindex,nofollow`
+- Search Console verification/sitemap date: not submitted
+- Analytics enabled (yes/no; provider settings): yes, Umami Cloud on `pixprepkit.com`; plan/region/retention still need owner confirmation
+- Baseline date and traffic: not recorded
+- 28-day average pageviews/AdSense decision: not started

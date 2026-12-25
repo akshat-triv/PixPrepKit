@@ -77,9 +77,9 @@ Use docs/SEO-STRATEGY.md for full requirements.
 Detailed walkthrough: docs/DEPLOYMENT.md.
 
 - [ ] Review app and final implementation report; verify owner/contact, brand, legal contents, hosting/provider settings and release checklist.
-- [ ] Check domain/brand availability and renewal cost; register selected domain in Spaceship or registrar of choice.
-- [ ] Add domain to Cloudflare, verify zone/nameservers; preserve mail/other DNS and handle DNSSEC correctly if applicable.
-- [ ] Choose commercial-compatible static host. Prefer Cloudflare Workers Static Assets (assets-only, no backend) or Cloudflare Pages static output; GitHub may hold private source. GitHub Pages is technically compatible with static files but its online-business usage restrictions make it a poor choice for this experiment. Confirm relevant terms before any deployment.
+- [x] Check domain/brand availability and renewal cost; register selected domain in Spaceship or registrar of choice.
+- [x] Add domain to Cloudflare, verify zone/nameservers; preserve mail/other DNS and handle DNSSEC correctly if applicable.
+- [x] Choose commercial-compatible static host. Prefer Cloudflare Workers Static Assets (assets-only, no backend) or Cloudflare Pages static output; GitHub may hold private source. GitHub Pages is technically compatible with static files but its online-business usage restrictions make it a poor choice for this experiment. Confirm relevant terms before any deployment.
 - [ ] Configure production settings, CI/deployment approval, final canonical hostname, HTTPS and redirects, preview protection, owner-approved Umami activation. Run release build and validate actual generated files.
 - [ ] Deploy; smoke test actual domain, all direct URLs, downloads, preview, server status/404, noindex removal, canonical, robots, sitemap. Confirm no third-party image data transfer.
 - [ ] Verify domain property in Search Console via DNS TXT; submit sitemap, inspect all eleven URLs as needed. Indexing and ranking are not guaranteed.

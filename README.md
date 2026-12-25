@@ -2,7 +2,7 @@
 
 Image tools, made simple. Compress, resize, convert, crop, combine, sign, watermark, and remove solid backgrounds in the browser. Files stay on your device.
 
-**Website:** [https://pixprepkit.com](https://pixprepkit.com)
+**Website:** [https://pixprepkit.com](https://pixprepkit.com) (live on GitHub Pages, with Cloudflare DNS)
 
 PixPrepKit is a static Nuxt 4 site with eight image tools, a homepage, and privacy and terms pages. Processing runs locally with Canvas. There is no account, image server, or remote inference.
 

@@ -11,29 +11,32 @@
 - Final engineering `npm run verify`: ESLint, Nuxt typecheck, 36 unit tests, static generation, 52 Chromium Playwright tests. `npm audit --audit-level=high` reported 0 vulnerabilities.
 - pdf-lib 1.17.1 remains the only added runtime dependency for PDF writing.
 - Owner-requested launch engineering: `.github/workflows/pages.yml` generates the static release and deploys `.output/public` to GitHub Pages. Umami Cloud is enabled only in that release build, loaded by the client plugin after hostname, DNT, GPC and opt-out checks. Production policy pages use effective date 2026-12-25.
+- Production is live at `https://pixprepkit.com`. GitHub Pages deploy [run 51779012227](https://github.com/akshat-triv/PixPrepKit/actions/runs/51779012227) succeeded for commit `21cf8bb`. Public DNS uses Cloudflare nameservers `june.ns.cloudflare.com` and `salvador.ns.cloudflare.com`. HTTPS homepage, eleven routes, 404, robots, sitemap, canonical tags and `index,follow` were observed on 25 December 2026.
 
 ## What remains incomplete
 
-- The first GitHub Pages deploy failed at `npm ci` with the preview-only release-gate error because production flags were set for the whole job. That gate is now limited to preview `generate`/`build`, and Pages production env is scoped to `generate:release`. The owner still needs to push that fix.
-- Public DNS on 25 December 2026 still shows Spaceship nameservers `launch1.spaceship.net` and `launch2.spaceship.net`, with no apex `A` records. `pixprepkit.com` does not resolve. GitHub Pages already redirects the project URL to `http://pixprepkit.com/`. Cloudflare DNS records will not be used until the registrar delegates to Cloudflare.
+- Live tool downloads, phone workflows and confirmation that image bytes never leave the browser on the public host were not repeated in this documentation pass.
+- Search Console verification and sitemap submission are still open.
+- Umami Cloud plan, data region and account-specific retention still need owner confirmation. Live Umami dashboard events were not inspected here.
+- `http://pixprepkit.com/` returned 200 rather than redirecting to HTTPS. `https://www.pixprepkit.com/` returned 404. GitHub Pages also 301s extensionless tool URLs to a trailing slash.
+- This agent environment’s local DNS resolver still cached the old Spaceship nameservers after public resolvers had switched to Cloudflare.
 - GitHub Pages terms restrict use as free hosting for an online business. The owner chose Pages for the first deploy and may later move to Cloudflare Workers Static Assets.
 - OpenCV.js guided background removal was omitted. Color matching, seed selection and manual brushes shipped instead.
 - HEIC conversion, ZIP batch download and live Firefox/WebKit smoke tests were not completed. Browser QA used Chromium.
 - Keyword volume, difficulty and ranking data were not verified. See `docs/SEO-RESEARCH.md`.
 - The Open Graph image is a simple local branded PNG, not a photographed marketing card.
 - The approved homepage footer is unchanged. Contact appears on the policy pages so the visual reference stays intact.
-- Umami Cloud plan, data region and account-specific retention still need owner confirmation. The privacy page lists the published Cloud plan retention periods and does not invent a region.
-- Search Console verification, sitemap submission, ads and a live smoke test remain owner steps.
+- Ads remain off. Search Console, a full live smoke test and a later host move remain owner steps.
 
 ## What the owner needs to review
 
 1. Read the Privacy Policy and Terms, including the GitHub Pages and Umami Cloud sections, and get professional review if needed.
 2. Confirm the production effective date `2026-12-25` used by the Pages workflow.
 3. Confirm the Umami Cloud website ID, Hobby/Pro/Business plan, data region and retention.
-4. Push `main`, enable GitHub Pages Actions, set the custom domain, and point DNS at GitHub Pages. Keep Cloudflare records DNS-only until GitHub issues the certificate.
+4. Confirm Cloudflare SSL mode and whether HTTP should redirect to HTTPS. Add a `www` redirect if that hostname should work.
 5. Manually try each tool on a phone and desktop, including signature drawing and background brush restore.
 6. Confirm compressed 100 KB files, PDF page order, transparent PNG background removal and signed downloads on the live host.
-7. After the domain resolves, check Umami for one pageview per approved route and no file data.
+7. Check Umami for one pageview per approved route and no file data.
 
 ## Limits that remain true
 
