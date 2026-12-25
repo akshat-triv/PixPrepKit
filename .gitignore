@@ -18,3 +18,6 @@ playwright-report/
 *.pem
 *.key
 *.local
+
+CURSOR-HANDOVER.md
+FIRST_PROMPT.md

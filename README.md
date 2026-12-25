@@ -1,55 +1,106 @@
 # PixPrepKit
 
-A working local Nuxt 4 starter with the approved homepage, eight browser-based editor previews and two draft policy pages. The included design and sample workflows work before an agent touches the code. The full product specifications describe the remaining work.
+Image tools, made simple. Compress, resize, convert, crop, combine, sign, watermark, and remove solid backgrounds in the browser. Files stay on your device.
 
-## Start in Cursor
+**Website:** [https://pixprepkit.com](https://pixprepkit.com)
 
-1. Unzip and open **PixPrepKit**, the folder containing package.json and AGENTS.md, as the workspace root.
-2. Paste the first block from FIRST_PROMPT.md in Agent mode. The agent can set up dependencies and run the checks below.
-3. To see the approved design immediately, open reference/approved.html in your browser. This self-contained original uses hash navigation for offline review. The actual Nuxt app has clean page URLs. No additional assets or earlier ZIPs are needed.
+PixPrepKit is a static Nuxt 4 site with eight image tools, a homepage, and privacy and terms pages. Processing runs locally with Canvas. There is no account, image server, or remote inference.
 
-## Local development
+## Tools
 
-Use Node 24.24.0 as recorded in .nvmrc and npm. If nvm is installed, run `nvm install` and `nvm use` here. Skip those two commands if the specified version is already active. Run commands from the project root.
+| Tool | Path | What it does |
+|---|---|---|
+| Compress Image | `/compress-image` | Reduce file size by quality or a maximum byte target such as 100 KB (100,000 bytes). |
+| Resize Image | `/resize-image` | Change width and height by pixels, percent, fit, or stretch. |
+| Convert Image | `/convert-image` | Convert still JPG, PNG, and WebP files. |
+| Crop Image | `/crop-image` | Crop, rotate, and flip to a chosen area. |
+| Image to PDF | `/image-to-pdf` | Save one or more photos as a PDF. |
+| Combine Images | `/combine-images` | Join photos side by side or vertically. |
+| Sign & Watermark | `/watermark-image` | Add a visual signature, logo, or text overlay. |
+| Remove Background | `/remove-background` | Make a matching solid background transparent, with brush correction. |
+
+Supported input is still JPEG, PNG, and WebP, up to 25 MB per file. Animated images are rejected. Batch tools accept up to 20 files.
+
+## Requirements
+
+- Node.js 24.24.0 (see `.nvmrc`; `package.json` requires `^24.15.0`)
+- npm
+- A current Chromium-based browser for local preview and Playwright tests
+
+If nvm is installed:
+
+```sh
+nvm install
+nvm use
+```
+
+## Run locally
+
+From the repository root:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the loopback address printed by Nuxt. There is no account, key or .env file required. Stop with Ctrl+C. To inspect the static build, run `npm run generate` then `npm run preview`. Open http://127.0.0.1:4178 and stop it before running browser tests.
+Open the loopback address printed by Nuxt. No account, API key, or `.env` file is required for development. Stop the server with Ctrl+C.
 
-## Agent checks
+To inspect the static build:
+
+```sh
+npm run generate
+npm run preview
+```
+
+Then open [http://127.0.0.1:4178](http://127.0.0.1:4178). Stop the preview server before running browser tests.
+
+## Scripts
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the Nuxt development server |
+| `npm run generate` | Prerender the preview site into `.output/public` |
+| `npm run preview` | Serve the generated preview on port 4178 |
+| `npm run lint` | Run ESLint |
+| `npm run typecheck` | Run Nuxt TypeScript checks |
+| `npm test` | Run Vitest unit tests |
+| `npm run test:e2e` | Run Playwright tests against the static preview |
+| `npm run check` | Assets, lint, typecheck, unit tests, and generate |
+| `npm run verify` | Full check plus Playwright |
+| `npm run generate:release` | Production static build; requires owner-approved release environment values |
+
+Install the Playwright Chromium build once before browser tests:
 
 ```sh
 npx playwright install chromium
-npm run verify
-npm audit
 ```
 
-The full verification runs ESLint, Nuxt type checks, Vitest, static generation, route and metadata checks, then Playwright against a local static server. If your machine already has compatible Chromium, the optional PIX_CHROMIUM environment variable can point at its executable. Playwright manages its browser separately from npm ci. On a bare Linux CI runner use the install command in .github/workflows/check.yml. Do not commit downloaded browsers or dependencies.
+On a bare Linux CI runner, use `npx playwright install --with-deps chromium`. If a compatible Chromium is already installed, set `PIX_CHROMIUM` to that executable.
 
-| Need | Command |
+GitHub Actions runs `npm run verify` and a high-severity dependency audit on push and pull request. See `.github/workflows/check.yml`.
+
+## Project layout
+
+| Path | Contents |
 |---|---|
-| Current shared foundation brief | `npm run task -- 1.0` |
-| One editor brief, for example the compressor | `npm run task -- 1.1` |
-| Unit checks | `npm test` |
-| Checks without a browser | `npm run check` |
-| Rebuild before testing only one browser case | `npm run generate` then `npm run test:e2e -- --grep compress-image` |
-| Compare the built homepage to the original | `npm run test:e2e -- --grep "approved homepage"` |
-| Complete validation | `npm run verify` |
-| Release fixture build | `npm run generate:release` with the public owner values in `.env.example` |
+| `app/` | Vue pages, components, composables, and image-processing libraries |
+| `app/config/tools.json` | Stable tool order, names, and routes |
+| `public/assets/` | Logo, tool icons, sample photos, local fonts, and Open Graph image |
+| `tests/unit/` | Unit tests |
+| `tests/browser/` | Playwright tests |
+| `scripts/` | Static checks, preview server, and release validation |
+| `docs/` | Engineering notes, tool behavior, design, and deployment runbook |
 
-## What's where
+Edit source under `app/`. Generated `.nuxt` and `.output` directories are build output.
 
-- AGENTS.md, .cursor/rules/pixprepkit.mdc, FIRST_PROMPT.md and docs/PROGRESS.md guide short-context agents.
-- docs/PLAN.md tracks production work. The nine files under docs/tasks cover the foundation plus eight editors. docs/TOOL-SPECS.md is the full behavior contract.
-- CURSOR-HANDOFF.md, docs/DESIGN.md, docs/ASSETS.md and docs/ENGINEERING.md describe the interface, artwork and migration approach.
-- docs/LEGAL-CHECKLIST.md, docs/analytics-spec.md, docs/SEO-STRATEGY.md, docs/SEO-RESEARCH.md and docs/RELEASE-GATES.md cover later phases.
-- docs/IMPLEMENTATION-REPORT.md records the starter's tested scope. docs/DEPLOYMENT.md is the manual owner runbook.
-- All photos, the logo, eight tool icons, DM Sans and its license are local under public/assets. The original HTML stays outside public.
-- The editable code is under app. Do not change generated .output or .nuxt files. The separate private design preview is not required to run this project.
+## Configuration
 
-## Release status
+`.env.example` lists the public release variables. Preview builds keep indexing and analytics off. `NUXT_PUBLIC_SITE_URL` is `https://pixprepkit.com`. A production release build also needs the owner name, contact email, policy effective date, and `PIX_POLICIES_APPROVED=true`. Deployment steps are in `docs/DEPLOYMENT.md`. Publish `.output/public`, not the repository root.
 
-Engineering preview is complete through Phase 4. Image tools run locally. Ordinary `npm run generate` stays noindex and does not write a sitemap. `npm run generate:release` requires owner-approved HTTPS origin, contact, policy date and `PIX_POLICIES_APPROVED=true`. Analytics stays off unless the owner later supplies real Umami values. No live tracker, public indexing, ad code, sign-in or deployed backend is enabled here. The static output directory is `.output/public`. Do not publish the project root. Phase 5 launch steps remain in `docs/DEPLOYMENT.md`.
+## Privacy
+
+Image bytes, file names, signatures, watermark text, and masks are processed in the browser. They are not uploaded, written into routes, or stored in analytics. Display preferences such as theme may be saved locally. Analytics remains off unless a later production configuration enables it.
+
+## Maintainer
+
+Akshat Trivedi · [akshattrivedi.dev](https://akshattrivedi.dev) · [akshattriv.iit@gmail.com](mailto:akshattriv.iit@gmail.com)

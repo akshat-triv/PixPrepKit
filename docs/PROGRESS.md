@@ -2,7 +2,7 @@
 
 **Current task** Phase 5 is owner-only. Engineering through Phase 4 is ready for review.
 
-**Last completed** Recorded the intended host `https://pixprepkit.com` in owner config, `.env.example` and policy drafts. Preview stays noindex.
+**Last completed** Rewrote `README.md` for developers: local run, scripts, tools, and site URL `https://pixprepkit.com`.
 
 **Next action** Owner reviews the policy drafts and policy date, then follows `docs/DEPLOYMENT.md` for `https://pixprepkit.com`. Do not enable indexing, live Umami, ads or deployment from this tree without that review.
 
@@ -28,3 +28,4 @@ After each slice update the three fields above and append a row. Preserve prior 
 | Phase 4 | Metadata, tool guides, OG image, release scripts, Umami plugin off by default, analytics opt-out. | `npm run verify`: 34 unit, 52 browser. `npm audit --audit-level=high`: 0. Release QA fixture passed. Lighthouse and Firefox/WebKit not run. | Owner Phase 5 review. |
 | Owner details | Policy drafts name Akshat Trivedi, `akshattriv.iit@gmail.com` and personal site `akshattrivedi.dev`. Homepage footer unchanged. | Policy page check after generate. | Domain, policy date and launch approval still open. |
 | Intended domain | Recorded `https://pixprepkit.com` as the canonical origin in owner config and `.env.example`. Preview remains noindex with no live canonical. | Policy draft check; Chromium 52 passed. | Policy date, DNS, hosting and launch approval still open. |
+| Developer README | Replaced agent setup notes with a developer README covering local run, tests, tools, privacy and `https://pixprepkit.com`. | README review. | Owner GitHub push. Policy date and launch still open. |
