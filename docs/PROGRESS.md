@@ -2,9 +2,9 @@
 
 **Current task** Phase 5 owner launch. The production site is live at `https://pixprepkit.com`.
 
-**Last completed** Tool-page guidance, FAQ and related tools now stay visible while an image is selected or being edited.
+**Last completed** Checked radio marks now use a transparent inner circle so the page background shows through in light and dark mode.
 
-**Next action** Owner should review the tool-page copy, then deploy. Search Console and live smoke tests remain open. Do not enable ads. Canonical URLs and the sitemap still omit the trailing slash that GitHub Pages adds.
+**Next action** Owner should review the new choice controls, range sliders and tool-page copy, then deploy. Search Console and live smoke tests remain open. Do not enable ads. Canonical URLs and the sitemap still omit the trailing slash that GitHub Pages adds.
 
 ## Log format
 
@@ -38,3 +38,7 @@ After each slice update the three fields above and append a row. Preserve prior 
 | Legal contents spacing | `main.scss` legal contents: smaller heading gap, 10px item gap, 24px 28px padding. Overrode header `nav` gap that had been stretching the block. | `npm run verify`: 37 unit, 54 browser. Checked both legal pages at desktop, phone, light and dark. | Owner review and deploy. |
 | Tool landing information | Shared `ToolCard.vue` on the homepage and related tools. Tool pages now show guidance cards, a `details` FAQ accordion and two related tools, hidden while editing. Copy lives in `app/config/tool-info.ts`. | `npm run verify` check passed: lint, typecheck, 38 unit, generate. Playwright 55 passed after one unrelated crop flake on the first full run. Homepage geometry and pixels still matched. | Owner copy review and deploy. |
 | Tool info stays visible | `ToolWorkspace.vue` always renders `ToolGuide`. Removed the editing-only `v-if` and the `setToolLoaded` wiring in `EditorChrome.vue`. FAQ open state is kept because the accordion stays mounted. Crop tests now target the ratio control and wait for the sample size. | `npm run verify`: lint, typecheck, 38 unit, generate, 56 Chromium passed. All eight tools kept guidance, FAQ and related tools after file pick, drop, paste, sample, download and reset. | Owner copy review and deploy. |
+| Custom choice controls | Added `CheckInput.vue` and `RadioInput.vue`. Native checkbox and radio inputs stay in the label and are visually hidden. Checked marks use `--orange`. Compress, resize, convert, combine, watermark and remove-background now use the components. | `npm run verify`: lint, typecheck, 42 unit, generate, 58 Chromium passed. Checked compress, resize, convert, combine and remove-background in the preview, including dark mode and 320 px. | Owner review and deploy. |
+| Range slider styles | `main.scss` restyles `input[type=range]` with a theme track, `--orange` fill and thumb. `EditorChrome.vue` sets `--range-progress` from each slider value. | `npm run verify`: lint, typecheck, 43 unit, generate, 59 Chromium passed. Checked compress and watermark sliders in light and dark mode; keyboard focus showed the blue outline. | Owner review and deploy. |
+| Range track thickness | Removed the 1px range-track border and set both WebKit and Firefox tracks to 8px with no border. Thumb offset follows the new track height. | `npm run verify`: lint, typecheck, 43 unit, generate, 59 Chromium passed. Magnified compress slider screenshots in light, dark and 320 px showed matching fill and track thickness. | Owner review and deploy. |
+| Radio inner circle | Checked `RadioInput` marks keep the orange ring and leave the inner circle transparent. The earlier white inner fill had shown as a solid white dot in dark mode. | `npm run verify`: lint, typecheck, 43 unit, generate, 59 Chromium passed. Compress and resize radios showed a transparent inner circle in light and dark mode; the blue focus outline remained visible. | Owner review and deploy. |

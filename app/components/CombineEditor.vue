@@ -202,7 +202,7 @@ onBeforeUnmount(reset)
         <option :value="1">End</option>
       </select>
     </label>
-    <label class="check"><input v-model="transparent" type="checkbox" name="transparent"> Transparent background</label>
+    <CheckInput v-model="transparent" name="transparent">Transparent background</CheckInput>
     <label>Background<input v-model="background" type="color" name="background"></label>
     <label>
       Save as

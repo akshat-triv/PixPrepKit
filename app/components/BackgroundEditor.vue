@@ -431,7 +431,7 @@ onBeforeUnmount(reset)
       Pick a background color in the preview. This is color matching, not subject recognition. Erase and restore edit the
       mask; restore recovers the original opacity.
     </p>
-    <label class="check"><input v-model="showOriginal" type="checkbox" name="original"> Show original</label>
+    <CheckInput v-model="showOriginal" name="original">Show original</CheckInput>
     <label>Remove color<input v-model="key" type="color" name="key"></label>
     <label>Tolerance <output>{{ tolerance }}%</output><input v-model.number="tolerance" type="range" min="0" max="100" aria-label="Tolerance"></label>
     <label>Softness <output>{{ softness }}%</output><input v-model.number="softness" type="range" min="0" max="40" aria-label="Softness"></label>
@@ -455,7 +455,7 @@ onBeforeUnmount(reset)
     <label>Seed Y<input v-model.number="seedY" type="number" min="0" name="seedY"></label>
     <button type="button" class="secondary" @click="applySeed">Remove connected to seed</button>
     <button type="button" class="text-btn" :disabled="!history.length" @click="undo">Undo brush</button>
-    <label class="check"><input v-model="replace" type="checkbox" name="replace"> Replace with solid color</label>
+    <CheckInput v-model="replace" name="replace">Replace with solid color</CheckInput>
     <label>Replacement<input v-model="fill" type="color" name="fill"></label>
     <label v-if="replace">Save as
       <select v-model="format" name="fmt">

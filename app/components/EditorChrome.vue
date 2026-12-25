@@ -9,6 +9,22 @@ defineProps<{
   downloadDisabled?: boolean
 }>()
 const emit = defineEmits<{ sample: []; reset: []; submit: [] }>()
+const form = ref<HTMLFormElement>()
+
+function paintRange(input: HTMLInputElement) {
+  const min = Number(input.min || 0)
+  const max = Number(input.max || 100)
+  const span = max - min
+  const ratio = span === 0 ? 0 : (Number(input.value) - min) / span
+  input.style.setProperty('--range-progress', Math.min(100, Math.max(0, ratio * 100)) + '%')
+}
+
+function paintRanges() {
+  form.value?.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(paintRange)
+}
+
+onMounted(paintRanges)
+onUpdated(paintRanges)
 </script>
 <template>
   <div v-if="!loaded" class="empty">
@@ -39,7 +55,7 @@ const emit = defineEmits<{ sample: []; reset: []; submit: [] }>()
         <slot name="queue" />
       </div>
     </div>
-    <form class="controls" @submit.prevent="emit('submit')">
+    <form ref="form" class="controls" @submit.prevent="emit('submit')" @input="paintRanges">
       <slot />
       <button class="primary" type="submit" :disabled="busy || downloadDisabled">Download</button>
       <div id="status" role="status" :class="{ error: statusError }">{{ status }}</div>

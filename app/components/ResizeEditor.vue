@@ -253,8 +253,8 @@ onBeforeUnmount(reset)
         <template v-else>{{ row.name }} · {{ row.before }} → {{ row.after }}</template>
       </div>
     </template>
-    <label class="check"><input v-model="mode" type="radio" name="mode" value="pixels"> Pixels</label>
-    <label class="check"><input v-model="mode" type="radio" name="mode" value="percent"> Percentage</label>
+    <RadioInput v-model="mode" name="mode" value="pixels">Pixels</RadioInput>
+    <RadioInput v-model="mode" name="mode" value="percent">Percentage</RadioInput>
     <div v-if="mode === 'pixels'" class="field-row">
       <label>Width (px)<input v-model.number="width" type="number" name="width" min="1" max="8192" @input="syncLock('width')"></label>
       <label>Height (px)<input v-model.number="height" type="number" name="height" min="1" max="8192" @input="syncLock('height')"></label>
@@ -264,10 +264,10 @@ onBeforeUnmount(reset)
       <output>{{ percent }}%</output>
       <input v-model.number="percent" type="range" name="percent" min="1" max="400" aria-label="Percentage">
     </label>
-    <label v-if="mode === 'pixels'" class="check"><input v-model="lock" type="checkbox" name="lock"> Keep aspect ratio</label>
-    <label v-if="mode === 'pixels' && !single" class="check"><input v-model="stretch" type="checkbox" name="stretch"> Stretch to exact size</label>
+    <CheckInput v-if="mode === 'pixels'" v-model="lock" name="lock">Keep aspect ratio</CheckInput>
+    <CheckInput v-if="mode === 'pixels' && !single" v-model="stretch" name="stretch">Stretch to exact size</CheckInput>
     <p v-if="stretch" class="soft">Stretch changes each image to the exact width and height and can distort proportions.</p>
-    <label v-if="mode === 'pixels'" class="check"><input v-model="enlarge" type="checkbox" name="enlarge"> Allow enlargement</label>
+    <CheckInput v-if="mode === 'pixels'" v-model="enlarge" name="enlarge">Allow enlargement</CheckInput>
     <label>
       Save as
       <select v-model="formatChoice" name="fmt">
