@@ -2,9 +2,9 @@
 
 **Current task** Phase 5 owner launch. The production site is live at `https://pixprepkit.com`.
 
-**Last completed** Checked radio marks now use a transparent inner circle so the page background shows through in light and dark mode.
+**Last completed** SEO pass: 1200×630 social card at `public/og.png`, Open Graph and Twitter tags, JSON-LD, trailing-slash canonicals and sitemap, and browser-local copy.
 
-**Next action** Owner should review the new choice controls, range sliders and tool-page copy, then deploy. Search Console and live smoke tests remain open. Do not enable ads. Canonical URLs and the sitemap still omit the trailing slash that GitHub Pages adds.
+**Next action** Owner should review and deploy. After deploy, inspect live `og:image` and `twitter:image`, then submit the sitemap in Search Console. Do not enable ads. Live pages still need that deploy before crawlers see the new tags.
 
 ## Log format
 
@@ -42,3 +42,4 @@ After each slice update the three fields above and append a row. Preserve prior 
 | Range slider styles | `main.scss` restyles `input[type=range]` with a theme track, `--orange` fill and thumb. `EditorChrome.vue` sets `--range-progress` from each slider value. | `npm run verify`: lint, typecheck, 43 unit, generate, 59 Chromium passed. Checked compress and watermark sliders in light and dark mode; keyboard focus showed the blue outline. | Owner review and deploy. |
 | Range track thickness | Removed the 1px range-track border and set both WebKit and Firefox tracks to 8px with no border. Thumb offset follows the new track height. | `npm run verify`: lint, typecheck, 43 unit, generate, 59 Chromium passed. Magnified compress slider screenshots in light, dark and 320 px showed matching fill and track thickness. | Owner review and deploy. |
 | Radio inner circle | Checked `RadioInput` marks keep the orange ring and leave the inner circle transparent. The earlier white inner fill had shown as a solid white dot in dark mode. | `npm run verify`: lint, typecheck, 43 unit, generate, 59 Chromium passed. Compress and resize radios showed a transparent inner circle in light and dark mode; the blue focus outline remained visible. | Owner review and deploy. |
+| SEO social cards and crawl signals | Replaced the blank `og.png` with a 1200×630 branded card at `public/og.png` and `public/assets/og.png`. `usePageSeo.ts` now emits Open Graph URL, type, locale, image size/alt and Twitter title, description, image and alt. Release pages add JSON-LD and trailing-slash canonicals that match GitHub Pages. Related tools follow the SEO-STRATEGY pairs. Preview stays `noindex`. | Live inspect on 26 December 2026: homepage HTML had `og:image` pointing at a near-blank card and no `twitter:image`. `npm run verify`: lint, typecheck, 47 unit, generate, 59 Chromium passed. QA `generate:release` wrote absolute `https://pixprepkit-ci.test/og.png` tags, JSON-LD and slash sitemap URLs. Local preview served `/og.png` at 1200×630. | Owner deploy, then Search Console sitemap submit and URL inspection. |

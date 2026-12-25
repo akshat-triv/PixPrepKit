@@ -36,9 +36,14 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      meta: [{ name: 'robots', content: indexable ? 'index,follow' : 'noindex,nofollow' }],
+      meta: [
+        { name: 'robots', content: indexable ? 'index,follow' : 'noindex,nofollow' },
+        { name: 'theme-color', content: '#fbfbfa' },
+      ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/assets/mark.svg' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/assets/favicon-32.png' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'preload', href: '/assets/DM-Bold.woff', as: 'font', type: 'font/woff', crossorigin: 'anonymous' }
       ],
       script: [{ innerHTML: "try{if(localStorage['pix-theme']==='dark')document.documentElement.dataset.theme='dark'}catch{}" }]

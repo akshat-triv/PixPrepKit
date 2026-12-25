@@ -1,4 +1,69 @@
-import { pages } from '~/config/pages'
+import { OG_IMAGE, pages, publicPath } from '~/config/pages'
+import { tools } from '~/config/tools'
+
+function jsonLd(path: string, title: string, description: string, siteUrl: string) {
+  const url = siteUrl + publicPath(path)
+  const image = siteUrl + OG_IMAGE.path
+  const organization = {
+    '@type': 'Organization',
+    '@id': siteUrl + '/#organization',
+    name: 'PixPrepKit',
+    url: siteUrl + '/',
+    logo: siteUrl + '/assets/icon-192.png',
+  }
+  if (path === '/') {
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebSite',
+          '@id': siteUrl + '/#website',
+          name: 'PixPrepKit',
+          url: siteUrl + '/',
+          description,
+          inLanguage: 'en',
+          publisher: { '@id': siteUrl + '/#organization' },
+        },
+        organization,
+        {
+          '@type': 'ItemList',
+          name: 'PixPrepKit image tools',
+          itemListElement: tools.map((tool, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            name: tool.name,
+            url: siteUrl + publicPath(tool.path),
+          })),
+        },
+      ],
+    }
+  }
+  const tool = tools.find(item => item.path === path)
+  if (tool) {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: tool.name + ' — PixPrepKit',
+      url,
+      description,
+      applicationCategory: 'MultimediaApplication',
+      operatingSystem: 'Web browser',
+      browserRequirements: 'Requires a modern browser with JavaScript and Canvas.',
+      image,
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      publisher: { '@type': 'Organization', name: 'PixPrepKit', url: siteUrl + '/' },
+    }
+  }
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: title,
+    url,
+    description,
+    isPartOf: { '@type': 'WebSite', name: 'PixPrepKit', url: siteUrl + '/' },
+  }
+}
 
 export function usePageSeo(path: string) {
   const copy = pages[path]
@@ -6,18 +71,33 @@ export function usePageSeo(path: string) {
   const indexable = String(config.public.indexable) === 'true'
   const siteUrl = String(config.public.siteUrl || '').replace(/\/$/, '')
   if (!copy) return
+  const imageUrl = siteUrl ? siteUrl + OG_IMAGE.path : OG_IMAGE.path
+  const pageUrl = siteUrl ? siteUrl + publicPath(path) : publicPath(path)
   useSeoMeta({
     title: copy.title,
     description: copy.description,
     ogTitle: copy.title,
     ogDescription: copy.description,
+    ogType: 'website',
+    ogSiteName: 'PixPrepKit',
+    ogLocale: 'en_US',
+    ogUrl: siteUrl ? pageUrl : undefined,
+    ogImage: imageUrl,
+    ogImageAlt: OG_IMAGE.alt,
+    ogImageWidth: OG_IMAGE.width,
+    ogImageHeight: OG_IMAGE.height,
+    ogImageType: OG_IMAGE.type,
     twitterCard: 'summary_large_image',
+    twitterTitle: copy.title,
+    twitterDescription: copy.description,
+    twitterImage: imageUrl,
+    twitterImageAlt: OG_IMAGE.alt,
     robots: indexable ? 'index,follow' : 'noindex,nofollow',
-    ogImage: siteUrl ? siteUrl + '/assets/og.png' : '/assets/og.png',
   })
   if (indexable && siteUrl) {
     useHead({
-      link: [{ rel: 'canonical', href: siteUrl + path }],
+      link: [{ rel: 'canonical', href: pageUrl }],
+      script: [{ type: 'application/ld+json', innerHTML: JSON.stringify(jsonLd(path, copy.title, copy.description, siteUrl)) }],
     })
   }
 }

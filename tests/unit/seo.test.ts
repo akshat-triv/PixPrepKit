@@ -1,0 +1,43 @@
+import { expect, test } from 'vitest'
+import { OG_IMAGE, pages, publicPath } from '../../app/config/pages'
+import { relatedTools, tools, type ToolSlug } from '../../app/config/tools'
+
+test('public paths keep a trailing slash except for home', () => {
+  expect(publicPath('/')).toBe('/')
+  expect(publicPath('/compress-image')).toBe('/compress-image/')
+  expect(publicPath('/privacy-policy/')).toBe('/privacy-policy/')
+})
+
+test('every public page has unique title and description copy', () => {
+  const entries = Object.entries(pages)
+  expect(entries).toHaveLength(11)
+  expect(new Set(entries.map(([, copy]) => copy.title)).size).toBe(11)
+  expect(new Set(entries.map(([, copy]) => copy.description)).size).toBe(11)
+  for (const [path, copy] of entries) {
+    expect(copy.title).toContain('PixPrepKit')
+    expect(copy.description.length).toBeGreaterThan(70)
+    expect(copy.description.length).toBeLessThan(170)
+    expect(copy.description.toLowerCase()).not.toMatch(/100% secure|ai powered|best |lossless|unlimited/)
+    if (path !== '/privacy-policy' && path !== '/terms-of-use') {
+      expect(copy.description.toLowerCase()).toMatch(/browser|device/)
+    }
+  }
+})
+
+test('social image metadata stays on the local 1200 by 630 card', () => {
+  expect(OG_IMAGE.path).toBe('/og.png')
+  expect(OG_IMAGE.width).toBe(1200)
+  expect(OG_IMAGE.height).toBe(630)
+  expect(OG_IMAGE.alt.length).toBeGreaterThan(24)
+})
+
+test('related tools follow the documented intent pairs', () => {
+  expect(relatedTools['compress-image']).toEqual(['resize-image', 'convert-image'])
+  expect(relatedTools['convert-image']).toEqual(['compress-image', 'image-to-pdf'])
+  expect(relatedTools['remove-background']).toEqual(['crop-image', 'convert-image'])
+  for (const tool of tools) {
+    const related = relatedTools[tool.slug as ToolSlug]
+    expect(related).toHaveLength(2)
+    expect(related).not.toContain(tool.slug)
+  }
+})
