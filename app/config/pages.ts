@@ -75,10 +75,10 @@ export const pages: Record<string, PageCopy> = {
   },
   '/privacy-policy': {
     title: 'Privacy Policy — PixPrepKit',
-    description: 'How PixPrepKit processes images, stores display preferences and handles analytics.',
+    description: 'How PixPrepKit processes images in your browser, stores preferences and handles analytics.',
   },
   '/terms-of-use': {
     title: 'Terms of Use — PixPrepKit',
-    description: 'Terms for using the image tools and applying visual signatures or watermarks.',
+    description: 'Terms for using PixPrepKit image tools, including ownership, acceptable use and limitations.',
   },
 }
