@@ -1,0 +1,66 @@
+[
+  {
+    "index": 0,
+    "slug": "compress-image",
+    "name": "Compress Image",
+    "description": "Reduce image file size.",
+    "multiple": true,
+    "maxFiles": 20
+  },
+  {
+    "index": 1,
+    "slug": "resize-image",
+    "name": "Resize Image",
+    "description": "Change width and height.",
+    "multiple": true,
+    "maxFiles": 20
+  },
+  {
+    "index": 2,
+    "slug": "convert-image",
+    "name": "Convert Image",
+    "description": "Convert JPG, PNG and WebP.",
+    "multiple": true,
+    "maxFiles": 20
+  },
+  {
+    "index": 3,
+    "slug": "crop-image",
+    "name": "Crop Image",
+    "description": "Trim to the area you want.",
+    "multiple": false,
+    "maxFiles": 1
+  },
+  {
+    "index": 4,
+    "slug": "image-to-pdf",
+    "name": "Image to PDF",
+    "description": "Save photos as one PDF.",
+    "multiple": true,
+    "maxFiles": 20
+  },
+  {
+    "index": 5,
+    "slug": "combine-images",
+    "name": "Combine Images",
+    "description": "Join two or more photos.",
+    "multiple": true,
+    "maxFiles": 20
+  },
+  {
+    "index": 6,
+    "slug": "watermark-image",
+    "name": "Sign & Watermark",
+    "description": "Add a signature, logo or text.",
+    "multiple": true,
+    "maxFiles": 20
+  },
+  {
+    "index": 7,
+    "slug": "remove-background",
+    "name": "Remove Background",
+    "description": "Erase a solid background.",
+    "multiple": false,
+    "maxFiles": 1
+  }
+]

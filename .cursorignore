@@ -1,0 +1,9 @@
+node_modules/
+.nuxt/
+.output/
+.env
+.env.local
+.env.production
+reference/approved.html
+playwright-report/
+test-results/

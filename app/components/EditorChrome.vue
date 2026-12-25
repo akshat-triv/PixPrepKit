@@ -1,0 +1,49 @@
+<script setup lang="ts">
+defineProps<{
+  multiple?: boolean
+  loaded: boolean
+  summary?: string
+  status?: string
+  statusError?: boolean
+  busy?: boolean
+  downloadDisabled?: boolean
+}>()
+const emit = defineEmits<{ sample: []; reset: []; submit: [] }>()
+</script>
+<template>
+  <div v-if="!loaded" class="empty">
+    <div class="empty-content">
+      <button class="primary" data-pick="tool">
+        <SiteIcon name="upload" />Open image{{ multiple ? 's' : '' }}
+      </button>
+      <p class="soft">
+        Or drop {{ multiple ? 'images' : 'an image' }} here. Choose still JPG, PNG or WebP files up to 25 MB each.
+      </p>
+      <button id="try" class="text-btn" type="button" @click="emit('sample')">
+        Try {{ multiple ? 'sample images' : 'a sample image' }}
+      </button>
+    </div>
+  </div>
+  <div v-else class="edit-layout">
+    <div class="work-card">
+      <div class="preview">
+        <slot name="preview">
+          <canvas id="preview" class="checker" aria-label="Image preview" />
+        </slot>
+      </div>
+      <div class="action-row">
+        <span id="file-summary" class="soft">{{ summary }}</span>
+        <button id="reset" class="text-btn" type="button" @click="emit('reset')">Start over</button>
+      </div>
+      <div id="queue">
+        <slot name="queue" />
+      </div>
+    </div>
+    <form class="controls" @submit.prevent="emit('submit')">
+      <slot />
+      <button class="primary" type="submit" :disabled="busy || downloadDisabled">Download</button>
+      <div id="status" role="status" :class="{ error: statusError }">{{ status }}</div>
+    </form>
+  </div>
+  <p class="local-note"><SiteIcon name="shield" />Your images stay on this device.</p>
+</template>

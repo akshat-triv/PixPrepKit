@@ -1,0 +1,6 @@
+---
+description: PixPrepKit engineering scope and resumption
+alwaysApply: true
+---
+
+Read AGENTS.md and docs/PROGRESS.md. Use the first open task in docs/PLAN.md. For Phase 1 run npm run task -- 1.N using the actual task number. Keep the supplied Nuxt project and approved design. Use app/config/tools.json for all eight tool routes. No duplicate signature route. Do not load reference/approved.html as text into context. Process files locally and do not enable live analytics, ads or deployment. Run the active checks, record evidence and continue in order.

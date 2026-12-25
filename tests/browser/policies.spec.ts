@@ -1,0 +1,22 @@
+import { test, expect } from './ready'
+
+test('policy drafts render, cross-link and stay noindex', async ({ page }) => {
+  await page.goto('/privacy-policy')
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible()
+  await expect(page.getByText(/does not upload/)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'akshattriv.iit@gmail.com' }).first()).toBeVisible()
+  await expect(page.getByText(/Akshat Trivedi/)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'pixprepkit.com' })).toBeVisible()
+  await expect(page.getByText(/Analytics is off/)).toBeVisible()
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
+  await page.locator('#workspace').getByRole('link', { name: 'Terms of Use' }).click()
+  await expect(page).toHaveURL('/terms-of-use')
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms of Use' })).toBeVisible()
+  await expect(page.getByText(/authorized to sign/)).toBeVisible()
+  await page.locator('#workspace').getByRole('link', { name: 'Privacy Policy' }).click()
+  await expect(page).toHaveURL('/privacy-policy')
+  await page.goto('/terms-of-use')
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms of Use' })).toBeVisible()
+})

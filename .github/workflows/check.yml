@@ -1,0 +1,35 @@
+name: Static preview checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NUXT_TELEMETRY_DISABLED: '1'
+      NUXT_PUBLIC_INDEXABLE: 'false'
+      NUXT_PUBLIC_ANALYTICS_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify
+      - run: npm audit --audit-level=high
+      - run: npm run generate:release
+        env:
+          PIX_RELEASE_QA: '1'
+          PIX_POLICIES_APPROVED: 'true'
+          NUXT_PUBLIC_INDEXABLE: 'true'
+          NUXT_PUBLIC_ANALYTICS_ENABLED: 'false'
+          NUXT_PUBLIC_SITE_URL: 'https://pixprepkit-ci.test'
+          NUXT_PUBLIC_BRAND_NAME: 'PixPrepKit'
+          NUXT_PUBLIC_OWNER_NAME: 'QA Fixture'
+          NUXT_PUBLIC_CONTACT_EMAIL: 'qa@pixprepkit-ci.test'
+          NUXT_PUBLIC_POLICY_EFFECTIVE_DATE: '2026-12-25'
