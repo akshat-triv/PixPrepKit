@@ -16,18 +16,8 @@ jobs:
     timeout-minutes: 20
     env:
       NUXT_TELEMETRY_DISABLED: '1'
-      PIX_POLICIES_APPROVED: 'true'
-      NUXT_PUBLIC_INDEXABLE: 'true'
-      NUXT_PUBLIC_ANALYTICS_ENABLED: 'true'
-      NUXT_PUBLIC_SITE_URL: 'https://pixprepkit.com'
-      NUXT_PUBLIC_BRAND_NAME: 'PixPrepKit'
-      NUXT_PUBLIC_OWNER_NAME: 'Akshat Trivedi'
-      NUXT_PUBLIC_CONTACT_EMAIL: 'akshattriv.iit@gmail.com'
-      NUXT_PUBLIC_POLICY_EFFECTIVE_DATE: '2026-12-25'
-      NUXT_PUBLIC_UMAMI_SCRIPT_URL: 'https://cloud.umami.is/script.js'
-      NUXT_PUBLIC_UMAMI_WEBSITE_ID: '1f0a1cd3-b22f-4ab7-9121-4619752fc71b'
-      NUXT_PUBLIC_UMAMI_HOST_URL: 'https://gateway.umami.is'
-      NUXT_PUBLIC_UMAMI_ALLOWED_DOMAINS: 'pixprepkit.com'
+      NUXT_PUBLIC_INDEXABLE: 'false'
+      NUXT_PUBLIC_ANALYTICS_ENABLED: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,6 +32,19 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run generate:release
+        env:
+          PIX_POLICIES_APPROVED: 'true'
+          NUXT_PUBLIC_INDEXABLE: 'true'
+          NUXT_PUBLIC_ANALYTICS_ENABLED: 'true'
+          NUXT_PUBLIC_SITE_URL: 'https://pixprepkit.com'
+          NUXT_PUBLIC_BRAND_NAME: 'PixPrepKit'
+          NUXT_PUBLIC_OWNER_NAME: 'Akshat Trivedi'
+          NUXT_PUBLIC_CONTACT_EMAIL: 'akshattriv.iit@gmail.com'
+          NUXT_PUBLIC_POLICY_EFFECTIVE_DATE: '2026-12-25'
+          NUXT_PUBLIC_UMAMI_SCRIPT_URL: 'https://cloud.umami.is/script.js'
+          NUXT_PUBLIC_UMAMI_WEBSITE_ID: '1f0a1cd3-b22f-4ab7-9121-4619752fc71b'
+          NUXT_PUBLIC_UMAMI_HOST_URL: 'https://gateway.umami.is'
+          NUXT_PUBLIC_UMAMI_ALLOWED_DOMAINS: 'pixprepkit.com'
       - run: touch .output/public/.nojekyll
       - uses: actions/upload-pages-artifact@v4
         with:

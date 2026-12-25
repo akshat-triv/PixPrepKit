@@ -1,10 +1,10 @@
 # Resume here
 
-**Current task** Phase 5 owner launch. Engineering through Phase 4 is complete, and the owner asked for GitHub Pages plus Umami Cloud on `https://pixprepkit.com`.
+**Current task** Phase 5 owner launch. The GitHub Pages workflow failed because production flags were present during `npm ci`.
 
-**Last completed** Recorded local Lighthouse results, wired Umami Cloud through the existing release gates, updated production policy copy, and added `.github/workflows/pages.yml`.
+**Last completed** Scoped Pages production env to `generate:release`, and allowed `nuxt prepare` / `typecheck` to run when those flags leak. Preview `npm run generate` still refuses leaked indexing or analytics flags.
 
-**Next action** Owner commits and pushes `main`, sets GitHub Pages source to GitHub Actions, points `pixprepkit.com` at GitHub Pages, and confirms the public nameservers. As of 25 December 2026 the domain still answers with Spaceship nameservers and no apex `A` records. After the first live deploy, smoke-test the eleven routes, 404, canonical tags, sitemap and Umami on the canonical host only. Do not enable ads.
+**Next action** Owner commits and pushes this fix to `main`, then re-runs Deploy GitHub Pages. Public DNS still uses Spaceship nameservers and `pixprepkit.com` does not resolve, so the custom domain cannot serve the site until apex `A` records exist. After DNS works, smoke-test the eleven routes, 404, canonical tags, sitemap and Umami on `pixprepkit.com` only. Do not enable ads.
 
 ## Log format
 
@@ -31,3 +31,4 @@ After each slice update the three fields above and append a row. Preserve prior 
 | Developer README | Replaced agent setup notes with a developer README covering local run, tests, tools, privacy and `https://pixprepkit.com`. | README review. | Owner GitHub push. Policy date and launch still open. |
 | Phase 4 Lighthouse | Measured the static preview with Lighthouse 13.9.1, mobile form factor, Chrome headless, `http://127.0.0.1:4178`. Home: Performance 100, Accessibility 100, Best Practices 100, SEO 63, LCP 0.9 s, CLS 0, TBT 0 ms. Compress: Performance 93, LCP 3.2 s. Privacy: Performance 93, LCP 3.2 s. SEO 63 is from preview `noindex`. These are lab scores, not field metrics. | `npm run generate` then Lighthouse against `npm run preview`. | Owner launch. |
 | Phase 5 Pages + Umami | `.github/workflows/pages.yml` builds `generate:release` and deploys `.output/public`. Umami Cloud loads only from the client plugin after hostname/DNT/GPC/opt-out gates. Production policy pages use effective date 2026-12-25 and describe GitHub Pages plus Umami Cloud. Local preview stays noindex and analytics-off. | `npm run generate:release` with the owner release env passed. Local release preview kept Umami unloaded on `127.0.0.1`. `npm run verify`: 36 unit, 52 browser. Audit 0. | Push `main`, enable Pages Actions, fix DNS/nameservers, smoke-test the live host. Public NS are still `launch1.spaceship.net` / `launch2.spaceship.net`. |
+| Pages preview-only failure | `.github/workflows/pages.yml` now keeps job env preview-safe and sets production values only on `generate:release`. `nuxt.config.ts` throws the preview-only error only for `generate`/`build`. | Reproduced the GitHub failure: [Deploy GitHub Pages run 51777792026](https://github.com/akshat-triv/PixPrepKit/actions/runs/51777792026) failed at `npm ci`. Local leaked-flag `prepare`/`typecheck` now succeed; leaked-flag `npm run generate` still exits 1. Release generate passed. `npm run verify`: 36 unit, 52 browser. | Push the fix. `https://pixprepkit.com` still does not resolve. GitHub Pages already redirects `akshat-triv.github.io/PixPrepKit/` to `http://pixprepkit.com/`. |

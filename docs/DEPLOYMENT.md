@@ -88,7 +88,7 @@ If asset-only Worker setup is unnecessary complexity for you, Pages remains an o
 
 The owner chose GitHub Pages for the first public deploy, with a later option to move to Cloudflare Workers Static Assets. GitHub Pages usage limits still say Pages is not intended as free hosting for an online business. Confirm those terms before relying on Pages for a later AdSense experiment. The generated artifact remains host-agnostic static files in `.output/public`.
 
-`.github/workflows/pages.yml` builds with `npm run generate:release` on pushes to `main` and on `workflow_dispatch`, then uploads `.output/public` with the official Pages artifact actions. The workflow writes `.nojekyll` so GitHub does not ignore the `_nuxt` directory. Preview CI in `.github/workflows/check.yml` stays noindex and analytics-off.
+`.github/workflows/pages.yml` builds with `npm run generate:release` on pushes to `main` and on `workflow_dispatch`, then uploads `.output/public` with the official Pages artifact actions. The workflow writes `.nojekyll` so GitHub does not ignore the `_nuxt` directory. Preview CI in `.github/workflows/check.yml` stays noindex and analytics-off. Job-level Pages env keeps indexing and analytics off so `npm ci`, lint and typecheck can run. Production flags are set only on the `generate:release` step. `nuxt prepare` and `nuxt typecheck` ignore leaked production flags; ordinary `npm run generate` still refuses them.
 
 Production release values in the Pages workflow:
 

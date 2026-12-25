@@ -2,7 +2,8 @@ import tools from './app/config/tools.json'
 import { validateRelease } from './scripts/release-config.mjs'
 
 const release = process.env.PIX_RELEASE === '1'
-if (!release && ['NUXT_PUBLIC_INDEXABLE', 'NUXT_PUBLIC_ANALYTICS_ENABLED'].some(key =>
+const previewGenerate = !release && process.argv.some(arg => arg === 'generate' || arg === 'build')
+if (previewGenerate && ['NUXT_PUBLIC_INDEXABLE', 'NUXT_PUBLIC_ANALYTICS_ENABLED'].some(key =>
   process.env[key] && process.env[key] !== 'false'
 )) throw new Error('Preview only. Implement and validate the Phase 4 release gates before enabling indexing or analytics.')
 if (release) validateRelease(process.env)

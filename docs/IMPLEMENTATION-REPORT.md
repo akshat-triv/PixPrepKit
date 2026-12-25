@@ -14,8 +14,8 @@
 
 ## What remains incomplete
 
-- The live site is not deployed from this session. The owner still needs to commit, push `main`, set GitHub Pages to GitHub Actions, and attach `pixprepkit.com`.
-- Public DNS on 25 December 2026 still shows Spaceship nameservers `launch1.spaceship.net` and `launch2.spaceship.net`, with no apex `A` records. Cloudflare DNS records will not be used until the registrar delegates to Cloudflare.
+- The first GitHub Pages deploy failed at `npm ci` with the preview-only release-gate error because production flags were set for the whole job. That gate is now limited to preview `generate`/`build`, and Pages production env is scoped to `generate:release`. The owner still needs to push that fix.
+- Public DNS on 25 December 2026 still shows Spaceship nameservers `launch1.spaceship.net` and `launch2.spaceship.net`, with no apex `A` records. `pixprepkit.com` does not resolve. GitHub Pages already redirects the project URL to `http://pixprepkit.com/`. Cloudflare DNS records will not be used until the registrar delegates to Cloudflare.
 - GitHub Pages terms restrict use as free hosting for an online business. The owner chose Pages for the first deploy and may later move to Cloudflare Workers Static Assets.
 - OpenCV.js guided background removal was omitted. Color matching, seed selection and manual brushes shipped instead.
 - HEIC conversion, ZIP batch download and live Firefox/WebKit smoke tests were not completed. Browser QA used Chromium.
