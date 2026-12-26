@@ -1,10 +1,10 @@
-import { OG_IMAGE, pageKey, pages, publicPath } from '~/config/pages'
+import { pageKey, pageOgImage, pages, publicPath } from '~/config/pages'
 import { tools } from '~/config/tools'
 
 function jsonLd(path: string, title: string, description: string, siteUrl: string) {
   const key = pageKey(path)
   const url = siteUrl + publicPath(key)
-  const image = siteUrl + OG_IMAGE.path
+  const image = siteUrl + pageOgImage(key).path
   const organization = {
     '@type': 'Organization',
     '@id': siteUrl + '/#organization',
@@ -73,7 +73,8 @@ export function usePageSeo(path: string) {
   const indexable = String(config.public.indexable) === 'true'
   const siteUrl = String(config.public.siteUrl || '').replace(/\/$/, '')
   if (!copy) return
-  const imageUrl = siteUrl ? siteUrl + OG_IMAGE.path : OG_IMAGE.path
+  const og = pageOgImage(key)
+  const imageUrl = siteUrl ? siteUrl + og.path : og.path
   const pageUrl = siteUrl ? siteUrl + publicPath(key) : publicPath(key)
   useSeoMeta({
     title: copy.title,
@@ -85,15 +86,15 @@ export function usePageSeo(path: string) {
     ogLocale: 'en_US',
     ogUrl: siteUrl ? pageUrl : undefined,
     ogImage: imageUrl,
-    ogImageAlt: OG_IMAGE.alt,
-    ogImageWidth: OG_IMAGE.width,
-    ogImageHeight: OG_IMAGE.height,
-    ogImageType: OG_IMAGE.type,
+    ogImageAlt: og.alt,
+    ogImageWidth: og.width,
+    ogImageHeight: og.height,
+    ogImageType: og.type,
     twitterCard: 'summary_large_image',
     twitterTitle: copy.title,
     twitterDescription: copy.description,
     twitterImage: imageUrl,
-    twitterImageAlt: OG_IMAGE.alt,
+    twitterImageAlt: og.alt,
     robots: indexable ? 'index,follow' : 'noindex,nofollow',
   })
   if (indexable && siteUrl) {

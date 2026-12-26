@@ -48,6 +48,7 @@ const { job, state, message, clear, selected, run, stillCurrent } = useJob()
 const { canUndo, canRedo, clear: clearHistory, record, undo: undoHistory, redo: redoHistory } = useCropHistory()
 const workspace = ref<{ canvas?: HTMLCanvasElement; measure: () => void }>()
 const file = shallowRef<File>()
+/** Owned by the editing session, not the job: every job start or cancel closes the bitmaps it tracks. */
 const sourceBitmap = shallowRef<ImageBitmap>()
 const sourceW = ref(0)
 const sourceH = ref(0)
@@ -89,7 +90,7 @@ const summary = computed(() => {
   return original
 })
 const outputLabel = computed(() => rect.value.width + ' × ' + rect.value.height + ' px · ' + (format.value === 'jpeg' ? 'JPG' : format.value.toUpperCase()))
-const downloadDisabled = computed(() => state.value === 'processing' || !file.value || (ratio.value === 'custom' && !custom.value.ok))
+const downloadDisabled = computed(() => state.value === 'processing' || !sourceBitmap.value || (ratio.value === 'custom' && !custom.value.ok))
 
 function snapshot(): CropSnapshot {
   return {
@@ -322,13 +323,17 @@ function lockRatio() {
   rememberCommit()
 }
 
+function releaseSource() {
+  sourceBitmap.value?.close()
+  sourceBitmap.value = undefined
+}
+
 async function load(files: File[]) {
   if (!files.length) return
   if (files.length > 1) return warn('Choose one image for this tool.')
   const id = job.start()
   selected()
-  restoreDefaults()
-  clearHistory()
+  releaseSource()
   file.value = files[0]
   try {
     const decoded = await decodeImage(files[0]!, job.signal)
@@ -336,9 +341,9 @@ async function load(files: File[]) {
       decoded.bitmap.close()
       return
     }
-    sourceBitmap.value?.close()
+    restoreDefaults()
+    clearHistory()
     sourceBitmap.value = decoded.bitmap
-    job.trackBitmap(decoded.bitmap)
     sourceW.value = decoded.width
     sourceH.value = decoded.height
     rect.value = fullImageRect({ width: decoded.width, height: decoded.height })
@@ -356,12 +361,15 @@ async function load(files: File[]) {
 }
 
 async function sample() {
+  const id = job.start()
   try {
-    const response = await fetch('/assets/print-0.webp')
+    const response = await fetch('/assets/print-0.webp', { signal: job.signal })
     if (!response.ok) throw new Error('sample')
     const photo = await response.blob()
+    if (!stillCurrent(id)) return
     await load([new File([photo], 'Alps.webp', { type: photo.type || 'image/webp' })])
   } catch {
+    if (!stillCurrent(id)) return
     warn('Could not load the sample. Choose a file from your device.')
   }
 }
@@ -369,8 +377,7 @@ async function sample() {
 function reset() {
   resetting.value = true
   job.cancel()
-  sourceBitmap.value?.close()
-  sourceBitmap.value = undefined
+  releaseSource()
   file.value = undefined
   sourceW.value = 0
   sourceH.value = 0
@@ -385,35 +392,44 @@ function reset() {
   })
 }
 
+/** Full-size crop on its own canvas. Runs synchronously, so the session bitmap cannot close partway through. */
+function renderCrop(bitmap: ImageBitmap) {
+  const transformed = applyTransforms(bitmap, { w: bitmap.width, h: bitmap.height }, rotation.value, flipH.value, flipV.value)
+  try {
+    const crop = clampRect({ width: transformed.width, height: transformed.height }, rect.value)
+    const canvas = canvas2d(crop.width, crop.height)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('canvas')
+    if (format.value === 'jpeg') {
+      ctx.fillStyle = background.value
+      ctx.fillRect(0, 0, crop.width, crop.height)
+    }
+    ctx.drawImage(transformed, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
+    return canvas
+  } finally {
+    transformed.width = 0
+  }
+}
+
 async function download() {
   const source = file.value
-  if (!source || downloadDisabled.value) return
+  const bitmap = sourceBitmap.value
+  if (!source || !bitmap || downloadDisabled.value) return
   if (!support.value[format.value]) {
     message.value = "Your browser doesn't support this output format."
     return
   }
-  await run(async ({ id, signal }) => {
-    const decoded = await decodeImage(source, signal)
-    job.trackBitmap(decoded.bitmap)
+  await run(async ({ id }) => {
+    const canvas = renderCrop(bitmap)
+    const { width, height } = canvas
+    const type = format.value
     try {
-      const transformed = applyTransforms(decoded.bitmap, { w: decoded.width, h: decoded.height }, rotation.value, flipH.value, flipV.value)
-      const crop = clampRect({ width: transformed.width, height: transformed.height }, rect.value)
-      const canvas = canvas2d(crop.width, crop.height)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) throw new Error('canvas')
-      if (format.value === 'jpeg') {
-        ctx.fillStyle = background.value
-        ctx.fillRect(0, 0, crop.width, crop.height)
-      }
-      ctx.drawImage(transformed, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
-      const blob = await encodeRaster(canvas, format.value, format.value === 'png' ? 1 : quality.value / 100)
-      canvas.width = 0
-      transformed.width = 0
+      const blob = await encodeRaster(canvas, type, type === 'png' ? 1 : quality.value / 100)
       if (!stillCurrent(id)) return
-      downloadBlob(blob, safeDownloadName(source.name, '-pixprep', format.value))
-      message.value = crop.width + ' × ' + crop.height + ' px · ' + formatByteSize(blob.size)
+      downloadBlob(blob, safeDownloadName(source.name, '-pixprep', type))
+      message.value = width + ' × ' + height + ' px · ' + formatByteSize(blob.size)
     } finally {
-      job.releaseBitmap(decoded.bitmap)
+      canvas.width = 0
     }
   })
 }

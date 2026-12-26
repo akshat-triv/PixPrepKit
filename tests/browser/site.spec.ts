@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './ready'
 import { compressAndDownload } from './compress-flow'
-import { pages } from '../../app/config/pages'
+import { pageOgImage, pages } from '../../app/config/pages'
 import tools from '../../app/config/tools.json' with { type: 'json' }
 
 const routes = ['/', ...tools.map((tool) => '/' + tool.slug), '/privacy-policy', '/terms-of-use']
@@ -10,8 +10,9 @@ test('eleven routes share header, footer and a working tools menu', async ({ pag
     await page.goto(route)
     await expect(page.getByRole('link', { name: 'PixPrepKit', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', '/og.png')
-    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', '/og.png')
+    const expectedOg = pageOgImage(route).path
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', expectedOg)
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', expectedOg)
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image')
     await expect(page.locator('link[rel="icon"][href="/favicon.svg"]')).toHaveAttribute('type', 'image/svg+xml')
     await expect(page.locator('link[rel="icon"][href="/favicon-32x32.png"]')).toHaveAttribute('type', 'image/png')
@@ -115,11 +116,14 @@ test('trailing slash routes support direct loads, client navigation and history'
 test('client navigation updates page metadata', async ({ page }) => {
   const expectMeta = async (key: keyof typeof pages) => {
     const { title, description } = pages[key]!
+    const og = pageOgImage(key)
     await expect(page).toHaveTitle(title)
     for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]'])
       await expect(page.locator(selector)).toHaveAttribute('content', title)
     for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]'])
       await expect(page.locator(selector)).toHaveAttribute('content', description)
+    for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]'])
+      await expect(page.locator(selector)).toHaveAttribute('content', og.path)
   }
   await page.goto('/')
   await expectMeta('/')
