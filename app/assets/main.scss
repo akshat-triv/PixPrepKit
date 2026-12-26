@@ -1251,6 +1251,11 @@ h2[tabindex='-1']:focus {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+.preview-toggle:not(:last-child) {
+  margin-bottom: 10px;
+}
+
 .result-actions .text-btn,
 .preview-toggle .text-btn {
   min-height: 40px;
