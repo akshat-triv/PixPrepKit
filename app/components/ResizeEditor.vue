@@ -363,21 +363,26 @@ async function load(files: File[]) {
   results.value = []
   stale.value = false
   downloadError.value = ''
+  const startedWidth = widthText.value
+  const startedHeight = heightText.value
   try {
     await replace(files, job.signal)
     if (!stillCurrent(id)) return
-    await rememberFormats()
     const first = items.value.find((item) => !item.error)
+    if (first) {
+      if (widthText.value === startedWidth) widthText.value = String(first.width || 1)
+      if (heightText.value === startedHeight) heightText.value = String(first.height || 1)
+      lastValid.w = first.width || 1
+      lastValid.h = first.height || 1
+      edited.value = 'width'
+    }
+    await rememberFormats()
+    if (!stillCurrent(id)) return
     if (!first) {
       warn(items.value[0]?.error || 'Select a still JPG, PNG or WebP image.')
       resetWorkspace(false)
       return
     }
-    widthText.value = String(first.width || 1)
-    heightText.value = String(first.height || 1)
-    lastValid.w = first.width || 1
-    lastValid.h = first.height || 1
-    edited.value = 'width'
     await showPreview(first)
     if (!stillCurrent(id)) return
     selected()
