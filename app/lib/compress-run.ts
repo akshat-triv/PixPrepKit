@@ -243,9 +243,11 @@ export async function compressOne(
         if (settings.mode === 'quality' || !target) {
           const q = Math.min(1, Math.max(0.1, settings.quality / 100))
           const blob = await encodeRaster(canvas, format, q)
+          signal?.throwIfAborted()
           encoded = { blob, quality: Math.round(q * 100) }
         } else {
           const result = await compressToTarget((q) => encodeRaster(canvas, format, q), target, signal)
+          signal?.throwIfAborted()
           encoded = { blob: result.file, quality: result.quality }
         }
         const header = await inspectBlob(encoded.blob, format)
@@ -276,6 +278,7 @@ export async function compressOne(
     }
 
     await runSize(full)
+    signal?.throwIfAborted()
 
     let best = pickBestCandidate(settings.mode, pool)
     if (resizeAllowed && target && best && !best.met) {
@@ -335,6 +338,7 @@ export async function compressOne(
       }
     }
 
+    signal?.throwIfAborted()
     onStage?.('finalizing')
     const ranked = sameFormat ? pool : pool.filter((item) => !item.usedOriginal)
     best = pickBestCandidate(settings.mode, ranked)
@@ -360,6 +364,7 @@ export async function compressOne(
       }
     }
     await verifyRasterBlob(best.blob, best.format)
+    signal?.throwIfAborted()
     return best
   } finally {
     rgbaCache.clear()

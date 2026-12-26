@@ -431,14 +431,17 @@ async function compressItem(
   signal: AbortSignal,
   index: number,
   total: number,
+  runId: number,
 ): Promise<ResultRow> {
   if (item.error) return { id: item.id, name: item.file.name, file: item.file, error: friendlyReason(item.error) }
   try {
     const outcome = await compressOne(item.file, settingsForRun(), signal, (stage) => {
-      if (stillCurrent(job.generation)) message.value = stageMessage(stage, index, total)
+      if (stillCurrent(runId)) message.value = stageMessage(stage, index, total)
     })
+    if (!stillCurrent(runId)) throw new DOMException('Cancelled.', 'AbortError')
     return { id: item.id, name: item.file.name, file: item.file, sourceFormat: itemFormats.value[item.id], ...outcome }
   } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
     return { id: item.id, name: item.file.name, file: item.file, error: publicMessage(error) }
   }
 }
@@ -451,7 +454,7 @@ async function compressAll() {
     for (const [index, item] of queue.entries()) {
       if (!stillCurrent(id)) return
       message.value = stageMessage('analysing', index, queue.length)
-      rows.push(await compressItem(item, signal, index, queue.length))
+      rows.push(await compressItem(item, signal, index, queue.length, id))
     }
     if (!stillCurrent(id)) return
     results.value = rows
