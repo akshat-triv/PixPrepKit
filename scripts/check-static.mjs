@@ -6,10 +6,14 @@ const routes = ['', ...tools.map((t) => t.slug), 'privacy-policy', 'terms-of-use
 const root = '.output/public/'
 const release = process.env.PIX_RELEASE === '1'
 assert.equal(new Set(routes).size, 11)
-const png = readFileSync(root + 'og.png')
-assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG')
-assert.equal(png.readUInt32BE(16), 1200, 'og.png width')
-assert.equal(png.readUInt32BE(20), 630, 'og.png height')
+const assertOgPng = (name) => {
+  const png = readFileSync(root + name)
+  assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG', name + ' PNG header')
+  assert.equal(png.readUInt32BE(16), 1200, name + ' width')
+  assert.equal(png.readUInt32BE(20), 630, name + ' height')
+}
+assertOgPng('og.png')
+for (const tool of tools) assertOgPng('og/' + tool.slug + '.png')
 assert(existsSync(root + 'assets/og.png'))
 assert(existsSync(root + 'apple-touch-icon.png'))
 assert(existsSync(root + 'favicon.ico'))
@@ -56,12 +60,14 @@ for (const slug of routes) {
   if (release) assert.match(html, /index,follow/)
   else assert.match(html, /<meta (?=[^>]*name="robots")(?=[^>]*noindex)[^>]*>/)
   assert.match(html, /<meta [^>]*name="description"/)
+  const isTool = tools.some((t) => t.slug === slug)
+  const expectedOgPath = isTool ? '/og/' + slug + '.png' : '/og.png'
   assert.match(html, /property="og:image"/)
   assert.match(html, /name="twitter:image"/)
   assert.match(html, /name="twitter:card" content="summary_large_image"/)
   assert.match(html, /property="og:image:width" content="1200"/)
   assert.match(html, /property="og:image:height" content="630"/)
-  assert.match(html, /\/og\.png/)
+  assert.match(html, new RegExp(expectedOgPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   assert.match(html, /<link (?=[^>]*rel="icon")(?=[^>]*href="\/favicon\.svg")(?=[^>]*type="image\/svg\+xml")[^>]*>/)
   assert.match(html, /<link (?=[^>]*rel="icon")(?=[^>]*href="\/favicon-32x32\.png")(?=[^>]*type="image\/png")(?=[^>]*sizes="32x32")[^>]*>/)
   assert.match(html, /<link (?=[^>]*rel="icon")(?=[^>]*href="\/favicon-16x16\.png")(?=[^>]*type="image\/png")(?=[^>]*sizes="16x16")[^>]*>/)
