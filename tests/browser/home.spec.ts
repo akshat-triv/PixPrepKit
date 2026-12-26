@@ -92,6 +92,7 @@ for (const t of tools) {
     }
     const download = page.waitForEvent('download')
     if (t.slug === 'compress-image') await page.locator('form.controls button.primary').click()
+    else if (t.slug === 'crop-image') await page.getByRole('button', { name: 'Download cropped image' }).click()
     else await page.getByRole('button', { name: 'Download', exact: true }).click()
     const file = await download
     expect(await file.failure()).toBeNull()
