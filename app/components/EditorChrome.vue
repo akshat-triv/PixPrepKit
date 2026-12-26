@@ -9,6 +9,7 @@ defineProps<{
   downloadDisabled?: boolean
   primaryLabel?: string
   cancelable?: boolean
+  emptyHint?: string
 }>()
 const emit = defineEmits<{ sample: []; reset: []; submit: []; cancel: [] }>()
 const form = ref<HTMLFormElement>()
@@ -35,7 +36,7 @@ onUpdated(paintRanges)
         <SiteIcon name="upload" />Open image{{ multiple ? 's' : '' }}
       </button>
       <p class="soft">
-        Or drop {{ multiple ? 'images' : 'an image' }} here. Choose still JPG, PNG or WebP files up to 25 MB each.
+        {{ emptyHint || ('Or drop ' + (multiple ? 'images' : 'an image') + ' here. Choose still JPG, PNG or WebP files up to 25 MB each.') }}
       </p>
       <button id="try" class="text-btn" type="button" @click="emit('sample')">
         Try {{ multiple ? 'sample images' : 'a sample image' }}
@@ -51,7 +52,10 @@ onUpdated(paintRanges)
       </div>
       <div class="action-row">
         <span id="file-summary" class="soft">{{ summary }}</span>
-        <button id="reset" class="text-btn" type="button" @click="emit('reset')">Start over</button>
+        <div class="queue-actions">
+          <slot name="queue-actions" />
+          <button id="reset" class="text-btn" type="button" @click="emit('reset')">Start over</button>
+        </div>
       </div>
       <div id="queue">
         <slot name="queue" />
