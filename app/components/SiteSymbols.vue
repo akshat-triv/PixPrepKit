@@ -35,5 +35,13 @@
 <symbol id="pen" viewBox="0 0 24 24"><path d="m14.2 5.2 4.6 4.6L9.2 19.4H4.6v-4.6L14.2 5.2Z"/><path d="m12.4 7 4.6 4.6"/></symbol>
 <symbol id="stamp" viewBox="0 0 24 24"><path d="M8 14.5h8l1.2 3.2H6.8L8 14.5Z"/><path d="M9.2 14.5V11a2.8 2.8 0 1 1 5.6 0v3.5"/><path d="M5 20.5h14"/></symbol>
 <symbol id="contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z"/></symbol>
+<symbol id="eyedropper" viewBox="0 0 24 24"><path d="m14.8 4.8 4.4 4.4-2.2 2.2-1.4-1.4-7.4 7.4L4.5 19.5l2.1-3.7 7.4-7.4-1.4-1.4 2.2-2.2Z"/></symbol>
+<symbol id="eraser" viewBox="0 0 24 24"><path d="m7 19.5-3.2-3.2a2 2 0 0 1 0-2.8l8.7-8.7a2 2 0 0 1 2.8 0l4.9 4.9a2 2 0 0 1 0 2.8L13.2 19.5H7Z"/><path d="M10.5 7.5 16.5 13.5M7 19.5h12.5"/></symbol>
+<symbol id="brush" viewBox="0 0 24 24"><path d="m18.5 3.5-8.2 8.2a3.5 3.5 0 0 0 4 4l8.2-8.2"/><path d="M10.3 11.7a3.8 3.8 0 0 0-5.3 3.5c0 1.4-.7 2.5-1.5 3.3 2 .8 5 .8 6.8-1a3.8 3.8 0 0 0 0-5.8Z"/></symbol>
+<symbol id="hand" viewBox="0 0 24 24"><path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11m0-5.5a1.5 1.5 0 0 1 3 0V11m0-4.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2a6 6 0 0 1-5.2-3l-2.3-4a1.5 1.5 0 0 1 2.6-1.5L8 14.5"/></symbol>
+<symbol id="zoom-in" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5M10.5 7.5v6M7.5 10.5h6"/></symbol>
+<symbol id="zoom-out" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5M7.5 10.5h6"/></symbol>
+<symbol id="fit" viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></symbol>
+<symbol id="compare" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 3v18"/></symbol>
 </svg>
 </template>

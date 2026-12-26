@@ -452,48 +452,48 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
     ],
   },
   'remove-background': {
-    description: 'Erase a solid colour background, in your browser.',
-    heading: 'What images work best?',
+    description: 'Remove image backgrounds automatically with on-device AI or manual colour matching, in your browser.',
+    heading: 'Auto AI and manual editing',
     cards: [
       {
-        icon: 'contrast',
-        title: 'Solid backgrounds',
-        body: 'This tool matches a chosen colour. It works best on a plain studio, paper or screenshot background. Busy scenes, hair and similar colours are harder and usually need the brush.',
+        icon: 'spark',
+        title: 'Automatic on-device AI',
+        body: 'Auto mode uses a lightweight U²-NetP model running locally via WebAssembly for portraits, products, animals and everyday objects. The first run downloads ~16 MB once and caches it in your browser.',
       },
       {
-        icon: 'spark',
-        title: 'Contrast with the subject',
-        body: 'A subject that is clearly different from the background is easier to keep. If clothing or a product matches the backdrop, lower the tolerance or restore those pixels after selection.',
+        icon: 'contrast',
+        title: 'Manual colour removal & brushes',
+        body: 'Switch to Manual mode to remove solid studio, paper or screenshot backdrops by colour without downloading the AI model. Refine any result with Erase and Restore brushes, edge feathering, zoom and undo.',
       },
       {
         icon: 'layers',
-        title: 'Transparency and export',
-        body: 'Leave the background transparent and save PNG, or replace it with a solid colour and save JPG, PNG or WebP. The checkerboard is only a preview; it is not part of the download.',
+        title: 'Transparency and backgrounds',
+        body: 'Export a transparent PNG or WebP, or replace the backdrop with a solid colour, a custom image or a blurred version of the original. The checkerboard is only a preview and is never exported.',
       },
     ],
     faqs: [
       {
-        q: 'Does this tool detect people or objects automatically?',
+        q: 'How does automatic background removal work privately?',
         a: [
-          text('No. It matches the colour you pick. Connected to edges removes matching pixels that touch the border. All matching pixels can also remove islands of that colour inside the subject. Connected to click starts from the point you choose.'),
+          text('Auto mode runs the open-source U²-NetP segmentation model directly in your browser using WebAssembly. Your image never leaves your device. The first time you click Remove background, your browser downloads the ~4.4 MB model and ~12 MB WebAssembly runtime once and caches them locally.'),
         ],
       },
       {
-        q: 'Why did part of my subject disappear?',
+        q: 'When should I use Manual mode instead of Auto?',
         a: [
-          text('The subject may contain colours close to the background. Lower the tolerance, switch away from All matching pixels, or use the restore brush. The preview note is a reminder that this is colour matching, not subject recognition.'),
+          text('Manual mode is instant and does not download the AI model. It works best for plain studio backdrops, logos, product shots on white paper, or screenshots. You can also switch freely between Auto and Manual without losing your edits.'),
         ],
       },
       {
-        q: 'How should I handle hair, shadows or uneven lighting?',
+        q: 'How should I handle fine hair, shadows or complex backgrounds?',
         a: [
-          text('Start with Connected to edges, raise softness slightly, then tidy leftovers with the erase and restore brushes. Shadows that are a different shade from the picked colour may remain until you erase them.'),
+          text('Automatic models and colour matching can both leave traces around wispy hair, glass, or soft shadows. Zoom in, use the Erase and Restore brushes to touch up details, and try the Refine edges controls (feather, smooth, expand/contract) for cleaner boundaries.'),
         ],
       },
       {
         q: 'Which format should I download?',
         a: [
-          text('Use PNG when you need a transparent background. If you replace the background with a solid colour, JPG or WebP can be smaller. '),
+          text('Use PNG or WebP when you need a transparent background. JPG does not support transparency, so it requires a solid colour, custom image, or blurred background. '),
           link('Convert Image', '/convert-image'),
           text(' can change the format later if needed.'),
         ],
@@ -501,7 +501,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'Why was my image rejected?',
         a: [
-          text('Background removal accepts one still image up to 4096 px per side and 8 megapixels. Resize a larger photo first with '),
+          text('Background removal accepts one still JPG, PNG or WebP image up to 25 MB, 4096 px per side and 8 megapixels. Resize a larger photo first with '),
           link('Resize Image', '/resize-image'),
           text(', then try again.'),
         ],

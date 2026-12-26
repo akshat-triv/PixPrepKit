@@ -130,9 +130,8 @@ test('custom controls work in dark mode and on other tools', async ({ page }) =>
   expect(await markColor(page, 'Transparent background')).toBe(await checkedColor(page))
   expect(await checkboxTick(page, 'Transparent background')).toBe(await tickColor(page))
 
-  await page.goto('/remove-background')
+  await page.goto('/remove-background/')
   await page.getByRole('button', { name: /Try .*sample/ }).click()
-  await page.getByRole('checkbox', { name: 'Replace with solid color' }).check()
-  expect(await markColor(page, 'Replace with solid color')).toBe(await checkedColor(page))
-  expect(await checkboxTick(page, 'Replace with solid color')).toBe(await tickColor(page))
+  await page.getByRole('button', { name: 'Solid' }).click()
+  await expect(page.getByRole('button', { name: 'Solid' })).toHaveAttribute('aria-pressed', 'true')
 })

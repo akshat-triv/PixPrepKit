@@ -39,19 +39,23 @@ async function sampleAlpha(page: Page, buffer: Buffer) {
   }, [...buffer])
 }
 
-async function downloadPng(page: Page) {
+async function downloadFile(page: Page) {
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   const file = await pending
-  return (await import('node:fs/promises')).readFile(await file.path())
+  const buffer = await (await import('node:fs/promises')).readFile(await file.path())
+  return { name: file.suggestedFilename(), buffer }
 }
 
-test('edge mode keeps an enclosed white island and global mode removes it', async ({ page }) => {
+test('manual mode: edges, global, brush restore, undo/redo, and no AI download', async ({ page }) => {
   const leak: string[] = []
+  const aiRequests: string[] = []
   page.on('request', (request) => {
     if (request.method() !== 'GET') leak.push(request.method())
+    if (request.url().includes('u2netp') || request.url().includes('ort-wasm')) aiRequests.push(request.url())
   })
-  await page.goto('/remove-background')
+
+  await page.goto('/remove-background/')
   await expect(page.getByRole('button', { name: /Try .*sample/ })).toBeVisible()
   await page.locator('input[type=file]').setInputFiles({
     name: 'ring.png',
@@ -59,9 +63,16 @@ test('edge mode keeps an enclosed white island and global mode removes it', asyn
     buffer: await ring(page),
   })
   await expect(page.locator('#preview')).toBeVisible()
+
+  // Switch to Manual mode
+  await page.getByRole('tab', { name: 'Manual' }).click()
   await page.getByRole('slider', { name: 'Tolerance' }).fill('0')
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeEnabled()
-  let alpha = await sampleAlpha(page, await downloadPng(page))
+
+  // Default: Remove from edges keeps enclosed white island
+  let dl = await downloadFile(page)
+  expect(dl.name).toContain('-no-bg.png')
+  let alpha = await sampleAlpha(page, dl.buffer)
   expect(alpha.w).toBe(30)
   expect(alpha.h).toBe(30)
   expect(alpha.edge).toBe(0)
@@ -69,60 +80,78 @@ test('edge mode keeps an enclosed white island and global mode removes it', asyn
   expect(alpha.ring).toBeGreaterThan(200)
   expect(alpha.sig).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
 
-  await page.getByLabel('Selection').selectOption('global')
-  await expect(page.getByText(/subject colors/)).toBeVisible()
+  // Remove similar colours everywhere removes the enclosed island too
+  await page.getByLabel('Removal method').selectOption('global')
+  await expect(page.getByText(/across the whole image/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeEnabled()
-  alpha = await sampleAlpha(page, await downloadPng(page))
+  dl = await downloadFile(page)
+  alpha = await sampleAlpha(page, dl.buffer)
   expect(alpha.island).toBe(0)
   expect(alpha.edge).toBe(0)
 
-  await page.getByLabel('Selection').selectOption('seed')
-  await page.getByLabel('Seed X').fill('15')
-  await page.getByLabel('Seed Y').fill('15')
-  await page.getByRole('button', { name: 'Remove connected to seed' }).click()
-  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeEnabled()
-  alpha = await sampleAlpha(page, await downloadPng(page))
-  expect(alpha.island).toBe(0)
-  expect(alpha.edge).toBeGreaterThan(200)
-  expect(alpha.ring).toBeGreaterThan(200)
-
-  await page.getByLabel('Selection').selectOption('global')
-  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeEnabled()
-  await page.getByLabel('Pointer tool').selectOption('restore')
-  await page.getByLabel('Brush size').fill('4')
+  // Restore brush restores the island, undo reverts it, redo reapplies it
+  await page.getByRole('button', { name: 'Restore brush (R)' }).click()
+  await page.getByRole('slider', { name: 'Brush size' }).fill('6')
   const preview = page.locator('#preview')
   const box = await preview.boundingBox()
   expect(box).toBeTruthy()
-  await preview.click({ position: { x: (box!.width * 15) / 30, y: (box!.height * 15) / 30 } })
-  await expect(page.getByRole('button', { name: 'Undo brush' })).toBeEnabled()
-  alpha = await sampleAlpha(page, await downloadPng(page))
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
+  await expect(page.getByRole('button', { name: 'Undo (Ctrl+Z)' })).toBeEnabled()
+
+  dl = await downloadFile(page)
+  alpha = await sampleAlpha(page, dl.buffer)
   expect(alpha.island).toBeGreaterThan(200)
-  await page.getByRole('button', { name: 'Undo brush' }).click()
-  alpha = await sampleAlpha(page, await downloadPng(page))
+
+  await page.getByRole('button', { name: 'Undo (Ctrl+Z)' }).click()
+  dl = await downloadFile(page)
+  alpha = await sampleAlpha(page, dl.buffer)
   expect(alpha.island).toBe(0)
+
+  await page.getByRole('button', { name: 'Redo (Ctrl+Shift+Z)' }).click()
+  dl = await downloadFile(page)
+  alpha = await sampleAlpha(page, dl.buffer)
+  expect(alpha.island).toBeGreaterThan(200)
+
   expect(leak).toEqual([])
+  expect(aiRequests).toEqual([])
 })
 
-test('replacement export is opaque and oversized images are rejected', async ({ page }) => {
-  await page.goto('/remove-background')
+test('background replacement, JPG export, Start over reset, and oversized rejection', async ({ page }) => {
+  await page.goto('/remove-background/')
   await page.locator('input[type=file]').setInputFiles({
     name: 'ring.png',
     mimeType: 'image/png',
     buffer: await ring(page),
   })
   await expect(page.locator('#preview')).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Manual' }).click()
   await page.getByRole('slider', { name: 'Tolerance' }).fill('0')
-  await page.getByLabel('Replace with solid color').check()
-  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeEnabled()
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download', exact: true }).click()
-  const file = await download
-  expect(file.suggestedFilename()).toContain('-background-replaced')
-  const buffer = await (await import('node:fs/promises')).readFile(await file.path())
-  const alpha = await sampleAlpha(page, buffer)
+
+  // Solid colour background + JPG export
+  await page.getByRole('button', { name: 'Solid' }).click()
+  await page.getByLabel('Save as').selectOption('jpeg')
+  const dl = await downloadFile(page)
+  expect(dl.name).toContain('-bg-replaced.jpg')
+  const alpha = await sampleAlpha(page, dl.buffer)
   expect(alpha.edge).toBe(255)
+
+  // Start over resets all state
   await page.getByRole('button', { name: 'Start over' }).click()
   await expect(page.locator('#preview')).toHaveCount(0)
+
+  // Reloading another image starts fresh in Auto mode with Transparent PNG
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'ring.png',
+    mimeType: 'image/png',
+    buffer: await ring(page),
+  })
+  await expect(page.locator('#preview')).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Auto' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByLabel('Save as')).toHaveValue('png')
+
+  // Oversized image rejection
+  await page.getByRole('button', { name: 'Start over' }).click()
   const huge = await page.evaluate(async () => {
     const canvas = document.createElement('canvas')
     canvas.width = 4100
@@ -138,4 +167,33 @@ test('replacement export is opaque and oversized images are rejected', async ({ 
     buffer: Buffer.from(huge),
   })
   await expect(page.locator('#notice')).toContainText(/4096|8 megapixel/i)
+})
+
+test('AI model download failure shows error and allows fallback to Manual mode', async ({ page }) => {
+  await page.route('**/assets/models/u2netp-v1.onnx', (route) => route.abort('failed'))
+  await page.goto('/remove-background/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'ring.png',
+    mimeType: 'image/png',
+    buffer: await ring(page),
+  })
+  await expect(page.locator('#preview')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove background' }).click()
+  await expect(page.getByRole('alert')).toBeVisible({ timeout: 15000 })
+  await page.getByRole('button', { name: 'Switch to Manual' }).click()
+  await expect(page.getByRole('tab', { name: 'Manual' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('Auto AI background removal runs locally via WASM and preserves full resolution', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.goto('/remove-background/')
+  await page.getByRole('button', { name: /Try .*sample/ }).click()
+  await expect(page.locator('#preview')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove background' }).click()
+  await expect(page.getByRole('button', { name: 'Undo (Ctrl+Z)' })).toBeEnabled({ timeout: 45000 })
+  const dl = await downloadFile(page)
+  expect(dl.name).toContain('-no-bg.png')
+  const info = await sampleAlpha(page, dl.buffer)
+  expect(info.w).toBe(650)
+  expect(info.h).toBe(650)
 })
