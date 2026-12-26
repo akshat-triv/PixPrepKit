@@ -78,7 +78,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'Can I compress several images at once?',
         a: [
-          text('Yes. You can add up to 20 still JPG, PNG or WebP files, each up to 25 MB. Each image is compressed with the same settings, and you can download the results separately.'),
+          text('Yes. You can add up to 20 still JPG, PNG or WebP files, each up to 25 MB. Valid images are kept if another file cannot be opened. Each image is compressed with the same settings. One result downloads directly; several results download as pixprepkit-compressed.zip.'),
         ],
       },
     ],

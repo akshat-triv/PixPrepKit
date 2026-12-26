@@ -15,7 +15,7 @@ test('compress rejects truncated and animated files without leaking data', async
     mimeType: '',
     buffer: Buffer.from(pngBytes(2, 2, { truncate: true })),
   })
-  await expect(page.locator('#notice')).toContainText(/JPG, PNG or WebP|still|could not read/i)
+  await expect(page.locator('#notice')).toContainText(/JPG, PNG or WebP|still|could not read|damaged/i)
   await page.locator('input[type=file]').setInputFiles({
     name: 'loop.png',
     mimeType: 'image/png',

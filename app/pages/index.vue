@@ -19,19 +19,29 @@ function resetChoice() {
 async function selectFiles(files: File[]) {
   const id = ++generation
   try {
-    const clean = await Promise.all(files.map(async file => {
-      const s = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()))
-      const mime = s.startsWith('\xff\xd8\xff') ? 'image/jpeg'
-        : s.startsWith('\x89PNG') ? 'image/png'
-          : s.startsWith('RIFF') && s.endsWith('WEBP') ? 'image/webp' : ''
-      if (!mime) throw new Error('format')
-      return mime === file.type ? file : new File([file], file.name, { type: mime })
-    }))
+    const clean: File[] = []
+    let skipped = 0
+    for (const file of files) {
+      try {
+        const s = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()))
+        const mime = s.startsWith('\xff\xd8\xff') ? 'image/jpeg'
+          : s.startsWith('\x89PNG') ? 'image/png'
+            : s.startsWith('RIFF') && s.endsWith('WEBP') ? 'image/webp' : ''
+        if (!mime) throw new Error('format')
+        clean.push(mime === file.type ? file : new File([file], file.name, { type: mime }))
+      } catch {
+        skipped += 1
+      }
+    }
     if (generation !== id) return
+    if (!clean.length) throw new Error('format')
     resetChoice()
     chosen.value = clean
     thumb.value = URL.createObjectURL(clean[0]!)
     dialog.value?.showModal()
+    if (skipped) {
+      warn(clean.length + (clean.length === 1 ? ' image added · ' : ' images added · ') + skipped + (skipped === 1 ? ' file skipped' : ' files skipped'))
+    }
   } catch { if (generation === id) warn('Select a still JPG, PNG or WebP image.') }
 }
 async function choose(tool: Tool) {

@@ -11,12 +11,12 @@ import {
   type PngStrength,
   type SizeUnit,
 } from '~/lib/compress'
-import { compressOne, type CompressOutcome } from '~/lib/compress-run'
+import { compressOne, type CompressOutcome, type CompressStage } from '~/lib/compress-run'
+import { formatBytePair, formatByteSize, formatTargetHelp, overLimitLabel } from '~/lib/byte-format'
 import {
   decodeImage,
   detectEncoderSupport,
   downloadBlob,
-  formatBytes,
   ImageError,
   publicMessage,
   readHeader,
@@ -30,6 +30,19 @@ interface ResultRow extends Partial<CompressOutcome> {
   file: File
   error?: string
   sourceFormat?: StillFormat
+}
+
+interface SkippedFile {
+  name: string
+  reason: string
+}
+
+const STAGE_LABEL: Record<CompressStage, string> = {
+  analysing: 'Analysing image…',
+  'optimizing-png': 'Optimizing PNG…',
+  'reducing-colours': 'Reducing colours…',
+  'finding-size': 'Finding the best size…',
+  finalizing: 'Finalizing image…',
 }
 
 const props = defineProps<{ incoming: File[] }>()
@@ -57,15 +70,23 @@ const previewKind = ref<'original' | 'result'>('original')
 const includeMisses = ref(false)
 const pngTouched = ref(false)
 const itemFormats = ref<Record<string, StillFormat>>({})
-const itemAlpha = ref<Record<string, boolean>>({})
+const itemAlpha = ref<Record<string, boolean | undefined>>({})
+const skipped = ref<SkippedFile[]>([])
+const skipNotice = ref('')
+const downloadBusy = ref(false)
+const downloadError = ref('')
+const resetting = ref(false)
+let zipAbort: AbortController | undefined
 const loaded = computed(() => items.value.length > 0 && state.value !== 'idle')
 const current = computed(() => items.value.find((item) => item.id === selectedId.value) || items.value[0])
+const validItems = computed(() => items.value.filter((item) => !item.error))
+const singleImage = computed(() => validItems.value.length <= 1)
 const summary = computed(() => {
   const item = current.value
   if (!item) return ''
-  const count = items.value.length
+  const count = validItems.value.length || items.value.length
   const size = item.width && item.height ? item.width + ' × ' + item.height + ' px' : ''
-  return (count > 1 ? count + ' images' : formatBytes(item.file.size) + ' original') + (size ? ' · ' + size : '')
+  return (count > 1 ? count + ' images' : formatByteSize(item.file.size) + ' original') + (size ? ' · ' + size : '')
 })
 const targetError = computed(() => {
   if (mode.value !== 'target' || !useCustom.value) return ''
@@ -94,6 +115,18 @@ const anyPng = computed(() => plannedFormats.value.includes('png'))
 const anyLossy = computed(() => plannedFormats.value.some((format) => format !== 'png'))
 const mixedOutputs = computed(() => anyPng.value && anyLossy.value)
 const allLosslessPng = computed(() => anyPng.value && !anyLossy.value && pngMode.value === 'lossless')
+const needsJpegBackground = computed(() =>
+  items.value.some((item) => {
+    if (item.error) return false
+    const source = itemFormats.value[item.id]
+    const output = formatChoice.value === 'keep' ? defaultFormat(source || 'jpeg', webpOk.value) : formatChoice.value
+    if (output !== 'jpeg' || source === 'jpeg') return false
+    const alpha = itemAlpha.value[item.id]
+    if (alpha === true) return true
+    if (alpha === false && source) return false
+    return source === 'png' || source === 'webp' || !source
+  }),
+)
 const hasResults = computed(() => results.value.some((row) => row.blob) && !stale.value)
 const downloadable = computed(() =>
   results.value.filter((row) => {
@@ -105,13 +138,42 @@ const downloadable = computed(() =>
 const missedCount = computed(() => results.value.filter((row) => row.blob && row.met === false).length)
 const failedCount = computed(() => results.value.filter((row) => row.error).length)
 const metCount = computed(() => results.value.filter((row) => row.blob && row.met !== false).length)
+const primaryRows = computed(() => {
+  if (singleImage.value) {
+    const row = results.value.find((entry) => entry.blob && !entry.error)
+    return row ? [row] : []
+  }
+  return downloadable.value
+})
 const primaryLabel = computed(() => {
+  if (downloadBusy.value) return 'Preparing download…'
   if (!hasResults.value) {
     if (stale.value) return items.value.length > 1 ? 'Compress images' : 'Compress again'
     return items.value.length > 1 ? 'Compress images' : 'Compress'
   }
-  if (mode.value === 'target' && missedCount.value && !downloadable.value.length) return 'Download anyway'
-  return 'Download'
+  if (singleImage.value) {
+    const row = primaryRows.value[0]
+    if (row?.met === false) return 'Download anyway'
+    return 'Download'
+  }
+  return 'Download all (' + downloadable.value.length + ')'
+})
+const downloadDisabled = computed(() => {
+  if (Boolean(targetError.value) || downloadBusy.value) return true
+  if (!hasResults.value) return false
+  if (singleImage.value) return !primaryRows.value.length
+  return downloadable.value.length === 0
+})
+const downloadHint = computed(() => {
+  if (!hasResults.value || singleImage.value || downloadable.value.length) return ''
+  if (mode.value === 'target' && missedCount.value && !includeMisses.value) {
+    return 'No files met the target. Include files that missed the target to download them.'
+  }
+  return 'No compressed files are ready to download.'
+})
+const targetHelp = computed(() => {
+  if (mode.value !== 'target' || !target.value) return ''
+  return formatTargetHelp(target.value) + ' Dimensions stay the same unless you allow a smaller size.'
 })
 const settingsKey = computed(() =>
   JSON.stringify({
@@ -132,6 +194,30 @@ const settingsKey = computed(() =>
 function formatLabel(format?: StillFormat) {
   if (format === 'jpeg') return 'JPG'
   return format ? format.toUpperCase() : ''
+}
+
+function friendlyReason(reason: string) {
+  if (/could not read this image|JPG, PNG or WebP/i.test(reason)) {
+    return 'This image is damaged or cannot be opened.'
+  }
+  return reason
+}
+
+function outputName(row: ResultRow, original = false) {
+  if (original) {
+    const source = itemFormats.value[row.id] || row.sourceFormat || row.format || 'png'
+    return safeDownloadName(row.name, '', source)
+  }
+  return safeDownloadName(row.name, '', row.format || 'png')
+}
+
+function rowById(id: string) {
+  return results.value.find((row) => row.id === id)
+}
+
+function stageMessage(stage: CompressStage, index: number, total: number) {
+  const label = STAGE_LABEL[stage]
+  return total > 1 ? label.replace('…', '') + ' · Image ' + (index + 1) + ' of ' + total : label
 }
 
 async function paintPreview(source: CanvasImageSource, width: number, height: number) {
@@ -173,7 +259,7 @@ async function showPreview(item = current.value) {
 
 async function rememberFormats() {
   const nextFormats: Record<string, StillFormat> = {}
-  const nextAlpha: Record<string, boolean> = {}
+  const nextAlpha: Record<string, boolean | undefined> = {}
   for (const item of items.value) {
     if (item.error) continue
     try {
@@ -181,11 +267,26 @@ async function rememberFormats() {
       nextFormats[item.id] = header.format
       nextAlpha[item.id] = header.alpha
     } catch {
-      /* queue already stored the error */
+      nextAlpha[item.id] = undefined
     }
   }
   itemFormats.value = nextFormats
   itemAlpha.value = nextAlpha
+}
+
+function collectSkipped() {
+  skipped.value = items.value
+    .filter((item) => item.error)
+    .map((item) => ({ name: item.file.name, reason: friendlyReason(item.error || '') }))
+  const accepted = items.value.filter((item) => !item.error).length
+  const rejected = skipped.value.length
+  skipNotice.value = rejected
+    ? accepted +
+      (accepted === 1 ? ' image added' : ' images added') +
+      ' · ' +
+      rejected +
+      (rejected === 1 ? ' file skipped' : ' files skipped')
+    : ''
 }
 
 async function load(files: File[]) {
@@ -196,22 +297,30 @@ async function load(files: File[]) {
   stale.value = false
   previewKind.value = 'original'
   includeMisses.value = false
+  downloadError.value = ''
+  skipped.value = []
+  skipNotice.value = ''
   try {
     await replace(files, job.signal)
     if (!stillCurrent(id)) return
     await rememberFormats()
+    collectSkipped()
     const first = items.value.find((item) => !item.error) || items.value[0]
     if (first && !first.error) await showPreview(first)
     else if (items.value.every((item) => item.error)) {
-      warn(items.value[0]?.error || 'Select a still JPG, PNG or WebP image.')
-      reset()
+      const detail = skipped.value
+        .map((file) => file.name + ' — ' + file.reason)
+        .slice(0, 3)
+        .join(' ')
+      warn(detail || items.value[0]?.error || 'Select a still JPG, PNG or WebP image.')
+      resetWorkspace(false)
       return
     }
     if (!stillCurrent(id)) return
     selected()
   } catch (error) {
     if (!stillCurrent(id)) return
-    reset()
+    resetWorkspace(false)
     warn(publicMessage(error))
   }
 }
@@ -233,6 +342,7 @@ function invalidateResults() {
   stale.value = true
   previewKind.value = 'original'
   includeMisses.value = false
+  downloadError.value = ''
   message.value = 'Settings changed. Compress again to update the result.'
   void stopPngWork()
   if (current.value) void showPreview(current.value)
@@ -244,8 +354,34 @@ async function stopPngWork() {
   png.stopPngWorker()
 }
 
-function reset() {
+function restoreDefaults() {
+  mode.value = 'quality'
+  formatChoice.value = 'keep'
+  quality.value = 80
+  pngMode.value = 'smart'
+  pngStrength.value = 'balanced'
+  preset.value = '100 KB'
+  customValue.value = '100'
+  customUnit.value = 'KB'
+  useCustom.value = false
+  allowSmaller.value = false
+  background.value = '#ffffff'
+  includeMisses.value = false
+  previewKind.value = 'original'
+  selectedId.value = ''
+}
+
+function cancelArchive() {
+  zipAbort?.abort()
+  zipAbort = undefined
+  downloadBusy.value = false
+}
+
+function resetWorkspace(restoreSettings = true) {
+  resetting.value = true
+  cancelArchive()
   void stopPngWork()
+  job.cancel()
   clearQueue()
   results.value = []
   selectedId.value = ''
@@ -253,10 +389,22 @@ function reset() {
   previewKind.value = 'original'
   includeMisses.value = false
   pngTouched.value = false
-  allowSmaller.value = false
   itemFormats.value = {}
   itemAlpha.value = {}
+  skipped.value = []
+  skipNotice.value = ''
+  downloadError.value = ''
+  if (restoreSettings) restoreDefaults()
+  else allowSmaller.value = false
   clear()
+  void nextTick(() => {
+    resetting.value = false
+    document.querySelector<HTMLButtonElement>('[data-pick="tool"]')?.focus()
+  })
+}
+
+function reset() {
+  resetWorkspace(true)
 }
 
 function settingsForRun() {
@@ -277,11 +425,18 @@ function settingsForRun() {
   }
 }
 
-async function compressItem(item: (typeof items.value)[number], signal: AbortSignal): Promise<ResultRow> {
-  if (item.error) return { id: item.id, name: item.file.name, file: item.file, error: item.error }
+async function compressItem(
+  item: (typeof items.value)[number],
+  signal: AbortSignal,
+  index: number,
+  total: number,
+): Promise<ResultRow> {
+  if (item.error) return { id: item.id, name: item.file.name, file: item.file, error: friendlyReason(item.error) }
   try {
-    const outcome = await compressOne(item.file, settingsForRun(), signal)
-    return { id: item.id, name: item.file.name, file: item.file, ...outcome }
+    const outcome = await compressOne(item.file, settingsForRun(), signal, (stage) => {
+      if (stillCurrent(job.generation)) message.value = stageMessage(stage, index, total)
+    })
+    return { id: item.id, name: item.file.name, file: item.file, sourceFormat: itemFormats.value[item.id], ...outcome }
   } catch (error) {
     return { id: item.id, name: item.file.name, file: item.file, error: publicMessage(error) }
   }
@@ -291,10 +446,11 @@ async function compressAll() {
   await run(async ({ id, signal }) => {
     const rows: ResultRow[] = []
     if (anyPng.value) pngTouched.value = true
-    for (const [index, item] of items.value.entries()) {
+    const queue = items.value
+    for (const [index, item] of queue.entries()) {
       if (!stillCurrent(id)) return
-      message.value = 'Compressing ' + (index + 1) + ' of ' + items.value.length + '…'
-      rows.push(await compressItem(item, signal))
+      message.value = stageMessage('analysing', index, queue.length)
+      rows.push(await compressItem(item, signal, index, queue.length))
     }
     if (!stillCurrent(id)) return
     results.value = rows
@@ -313,38 +469,70 @@ async function compressAll() {
   })
 }
 
-function downloadRows(rows: ResultRow[]) {
-  const used = new Set<string>()
-  for (const row of rows) {
-    if (!row.blob || !row.format) continue
-    const suffix = row.usedOriginal ? '-original' : '-pixprep'
-    const name = uniqueDownloadName(safeDownloadName(row.name, suffix, row.format), used)
-    downloadBlob(row.blob, name)
+async function downloadZip(rows: ResultRow[]) {
+  cancelArchive()
+  zipAbort = new AbortController()
+  const signal = zipAbort.signal
+  downloadBusy.value = true
+  downloadError.value = ''
+  message.value = 'Preparing download…'
+  try {
+    const { buildStoredZip, COMPRESSED_ZIP_NAME } = await import('~/lib/zip-export')
+    const used = new Set<string>()
+    const entries = []
+    for (const row of rows) {
+      signal.throwIfAborted()
+      if (!row.blob || !row.format) continue
+      const name = uniqueDownloadName(outputName(row), used)
+      entries.push({ name, bytes: new Uint8Array(await row.blob.arrayBuffer()) })
+    }
+    if (!entries.length) throw new Error('empty')
+    const zipped = await buildStoredZip(entries, signal)
+    signal.throwIfAborted()
+    downloadBlob(new Blob([zipped], { type: 'application/zip' }), COMPRESSED_ZIP_NAME)
+    message.value = entries.length + (entries.length === 1 ? ' file' : ' files') + ' downloaded'
+  } catch (error) {
+    if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return
+    downloadError.value = 'Could not prepare the ZIP download. Try again.'
+    message.value = downloadError.value
+  } finally {
+    if (zipAbort?.signal === signal) {
+      downloadBusy.value = false
+      zipAbort = undefined
+    }
   }
+}
+
+function downloadRows(rows: ResultRow[]) {
+  if (rows.length === 1) {
+    const row = rows[0]!
+    if (row.blob && row.format) downloadBlob(row.blob, outputName(row))
+    return
+  }
+  void downloadZip(rows)
 }
 
 function saveRow(row: ResultRow, original = false) {
   if (original) {
-    const source = itemFormats.value[row.id] || row.format || 'png'
-    downloadBlob(row.file, safeDownloadName(row.name, '-original', source))
+    downloadBlob(row.file, outputName(row, true))
     return
   }
-  if (row.blob && row.format) downloadBlob(row.blob, safeDownloadName(row.name, row.usedOriginal ? '-original' : '-pixprep', row.format))
+  if (row.blob && row.format) downloadBlob(row.blob, outputName(row))
 }
 
 function submit() {
+  if (downloadBusy.value) return
   if (!hasResults.value) {
     void compressAll()
     return
   }
-  if (mode.value === 'target' && missedCount.value && !includeMisses.value && !downloadable.value.length) {
-    includeMisses.value = true
-  }
-  const rows = downloadable.value.length ? downloadable.value : results.value.filter((row) => row.blob && row.met === false)
+  const rows = primaryRows.value
+  if (!rows.length) return
   downloadRows(rows)
 }
 
 function cancelRun() {
+  cancelArchive()
   void stopPngWork()
   job.cancel()
   selected()
@@ -354,15 +542,21 @@ function cancelRun() {
 function statusText(row: ResultRow) {
   if (row.error) return row.error
   if (stale.value) return 'Settings changed. Compress again to update the result.'
+  const output = row.blob?.size || 0
+  const limit = target.value || 0
   if (row.usedOriginal && mode.value === 'target' && row.met === false) {
-    return 'Original kept · Above ' + formatBytes(target.value || 0)
+    const pair = formatBytePair(output, limit)
+    return 'Original kept · ' + pair.left + ' · Limit ' + pair.right + (overLimitLabel(output, limit) ? ' · ' + overLimitLabel(output, limit) : '')
   }
   if (row.usedOriginal) return 'Original kept. No smaller file with these settings.'
   if (mode.value === 'target' && row.met && target.value) {
-    return formatBytes(row.blob?.size || 0) + ' of ' + formatBytes(target.value) + ' · Target met'
+    const pair = formatBytePair(output, target.value)
+    return pair.left + ' of ' + pair.right + ' · Target met'
   }
   if (mode.value === 'target' && row.met === false && target.value) {
-    return 'Target missed. Best result ' + formatBytes(row.blob?.size || 0) + ' · Limit ' + formatBytes(target.value)
+    const pair = formatBytePair(output, target.value)
+    const over = overLimitLabel(output, target.value)
+    return 'Target missed. Best result ' + pair.left + ' · Limit ' + pair.right + (over ? ' · ' + over : '')
   }
   return 'Ready'
 }
@@ -377,6 +571,28 @@ function nextHint(row: ResultRow) {
   return 'You can ' + hints.join(', ') + '.'
 }
 
+function sizeLine(row: ResultRow) {
+  const pair = formatBytePair(row.file.size, row.blob?.size || 0)
+  return (
+    pair.left +
+    ' → ' +
+    pair.right +
+    ' · ' +
+    formatLabel(row.format) +
+    ' · ' +
+    row.width +
+    ' × ' +
+    row.height +
+    ' px · ' +
+    sizeChangeLabel(row.file.size, row.blob?.size || 0)
+  )
+}
+
+function showOriginalAction(row: ResultRow) {
+  if (row.usedOriginal) return false
+  return (row.blob?.size || 0) >= row.file.size || row.met === false || row.format !== itemFormats.value[row.id]
+}
+
 watch(
   () => props.incoming,
   (files) => {
@@ -389,7 +605,7 @@ watch(
 )
 
 watch(settingsKey, (next, prev) => {
-  if (!prev || next === prev) return
+  if (resetting.value || !prev || next === prev) return
   if (state.value === 'processing') cancelRun()
   invalidateResults()
 })
@@ -404,8 +620,9 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  cancelArchive()
   void stopPngWork()
-  reset()
+  resetWorkspace(true)
 })
 </script>
 <template>
@@ -415,9 +632,9 @@ onBeforeUnmount(() => {
     :loaded="loaded"
     :summary="summary"
     :status="message"
-    :status-error="state === 'error'"
-    :busy="state === 'processing'"
-    :download-disabled="Boolean(targetError) || (hasResults && !downloadable.length && !(mode === 'target' && missedCount))"
+    :status-error="state === 'error' || Boolean(downloadError)"
+    :busy="state === 'processing' || downloadBusy"
+    :download-disabled="downloadDisabled"
     :primary-label="primaryLabel"
     @sample="sample"
     @reset="reset"
@@ -428,6 +645,13 @@ onBeforeUnmount(() => {
       <canvas id="preview" ref="preview" class="checker" aria-label="Image preview" />
     </template>
     <template #queue>
+      <div v-if="skipNotice" class="skip-summary" role="status">
+        <p>{{ skipNotice }}</p>
+        <ul>
+          <li v-for="file in skipped" :key="file.name + file.reason">{{ file.name }} — {{ file.reason }}</li>
+        </ul>
+        <button type="button" class="text-btn" @click="skipNotice = ''; skipped = []">Dismiss</button>
+      </div>
       <div v-if="hasResults" class="preview-toggle" role="group" aria-label="Preview source">
         <button type="button" class="text-btn" :aria-pressed="previewKind === 'original'" @click="previewKind = 'original'">
           Original
@@ -436,60 +660,71 @@ onBeforeUnmount(() => {
           Result
         </button>
       </div>
-      <div v-for="item in items" :key="item.id" class="item">
-        <img v-if="item.thumbUrl" :src="item.thumbUrl" alt="">
-        <span>{{ item.file.name }}</span>
-        <span v-if="item.error" class="error">{{ item.error }}</span>
-        <button
-          v-else
-          type="button"
-          class="text-btn"
-          :aria-label="'Preview ' + item.file.name"
-          @click="showPreview(item)"
-        >
-          Preview
-        </button>
+      <div
+        v-for="item in items"
+        :key="item.id"
+        class="item compress-card"
+        :class="{ selected: item.id === selectedId }"
+        :aria-current="item.id === selectedId ? 'true' : undefined"
+      >
+        <div class="compress-card-head">
+          <img v-if="item.thumbUrl" :src="item.thumbUrl" alt="">
+          <span :title="item.file.name">{{ item.file.name }}</span>
+          <span v-if="item.error" class="error">{{ friendlyReason(item.error) }}</span>
+          <button
+            v-else
+            type="button"
+            class="text-btn"
+            :aria-label="'Preview ' + item.file.name"
+            @click="showPreview(item)"
+          >
+            Preview
+          </button>
+        </div>
+        <div v-if="rowById(item.id)" class="result">
+          <template v-if="rowById(item.id)?.error">{{ rowById(item.id)?.error }}</template>
+          <template v-else>
+            <p class="result-line">{{ sizeLine(rowById(item.id)!) }}</p>
+            <p class="result-line">{{ statusText(rowById(item.id)!) }}</p>
+            <p v-if="rowById(item.id)?.limitation" class="soft">{{ rowById(item.id)?.limitation }}</p>
+            <p v-if="rowById(item.id)?.usedOriginal" class="soft">Original metadata may remain.</p>
+            <p v-if="nextHint(rowById(item.id)!)" class="soft">{{ nextHint(rowById(item.id)!) }}</p>
+            <div v-if="!singleImage || showOriginalAction(rowById(item.id)!)" class="result-actions">
+              <button
+                v-if="!singleImage"
+                type="button"
+                class="text-btn"
+                :aria-label="(rowById(item.id)?.met === false ? 'Download anyway ' : 'Download ') + outputName(rowById(item.id)!)"
+                @click="saveRow(rowById(item.id)!)"
+              >
+                {{ rowById(item.id)?.met === false ? 'Download anyway' : 'Download' }}
+              </button>
+              <button
+                v-if="showOriginalAction(rowById(item.id)!)"
+                type="button"
+                class="text-btn"
+                :aria-label="'Download original ' + outputName(rowById(item.id)!, true)"
+                @click="saveRow(rowById(item.id)!, true)"
+              >
+                Download original
+              </button>
+            </div>
+          </template>
+        </div>
       </div>
-      <div v-for="row in results" :key="'r-' + row.id" class="result">
-        <template v-if="row.error">{{ row.name }} · {{ row.error }}</template>
-        <template v-else>
-          <p class="result-line">
-            {{ formatBytes(row.file.size) }} → {{ formatBytes(row.blob?.size || 0) }}
-            · {{ formatLabel(row.format) }}
-            · {{ row.width }} × {{ row.height }} px
-            · {{ sizeChangeLabel(row.file.size, row.blob?.size || 0) }}
-          </p>
-          <p class="result-line">{{ statusText(row) }}</p>
-          <p v-if="row.limitation" class="soft">{{ row.limitation }}</p>
-          <p v-if="row.usedOriginal" class="soft">Original metadata may remain.</p>
-          <p v-if="nextHint(row)" class="soft">{{ nextHint(row) }}</p>
-          <div class="result-actions">
-            <button
-              type="button"
-              class="text-btn"
-              :aria-label="(row.met === false ? 'Download anyway ' : 'Download ') + row.name"
-              @click="saveRow(row)"
-            >
-              {{ row.met === false ? 'Download anyway' : 'Download' }}
-            </button>
-            <button
-              v-if="!row.usedOriginal && ((row.blob?.size || 0) >= row.file.size || row.met === false || row.format !== itemFormats[row.id])"
-              type="button"
-              class="text-btn"
-              :aria-label="'Download original ' + row.name"
-              @click="saveRow(row, true)"
-            >
-              Download original
-            </button>
-          </div>
-        </template>
-      </div>
-      <p v-if="hasResults && mode === 'target'" class="soft">
+      <p v-if="hasResults && mode === 'target' && !singleImage" class="soft">
         {{ metCount }} met · {{ missedCount }} missed · {{ failedCount }} failed
       </p>
-      <CheckInput v-if="hasResults && mode === 'target' && missedCount" v-model="includeMisses" name="include-misses">
+      <CheckInput
+        v-if="hasResults && mode === 'target' && missedCount && !singleImage"
+        v-model="includeMisses"
+        name="include-misses"
+      >
         Include files that missed the target
       </CheckInput>
+      <p v-if="downloadHint" class="soft">{{ downloadHint }}</p>
+      <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
+      <button v-if="downloadError" type="button" class="text-btn" @click="submit">Retry download</button>
     </template>
     <RadioInput v-model="mode" name="mode" value="quality">Quality</RadioInput>
     <RadioInput v-model="mode" name="mode" value="target">Maximum size</RadioInput>
@@ -551,14 +786,14 @@ onBeforeUnmount(() => {
         </label>
       </div>
       <p v-if="targetError" class="error" role="alert">{{ targetError }}</p>
-      <p class="soft">100 KB means at most 100,000 bytes. Dimensions stay the same unless you allow a smaller size.</p>
+      <p v-if="targetHelp" class="soft">{{ targetHelp }}</p>
       <CheckInput v-model="allowSmaller" name="smaller" :disabled="allLosslessPng">
         Allow smaller dimensions if the target is not met
       </CheckInput>
       <p v-if="allLosslessPng" class="soft">Lossless PNG keeps the original dimensions. Switch to Smart if you need a smaller size.</p>
       <p v-else-if="allowSmaller" class="soft">Smaller dimensions can affect readability. The longest side will not go below 128 px unless the original is already smaller.</p>
     </template>
-    <label v-if="plannedFormats.includes('jpeg') && Object.values(itemAlpha).some(Boolean)">
+    <label v-if="needsJpegBackground">
       JPEG background
       <input v-model="background" type="color" name="background">
     </label>

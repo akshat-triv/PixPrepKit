@@ -68,14 +68,14 @@ Test logic with Vitest, full pipeline/browser canvas/PDF downloads with Playwrig
 - Mode A: quality (e.g. 10–100 displayed; map to encoder's accepted 0–1 range, sane default ~80) and output format. Keep input format by default when valid.
 - Mode B: maximum target size, selectable KB or MB with presets 20, 50, 100, 200, 500 KB and 1 MB, positive numeric custom size. Keep dimensions by default; explicit optional resize-to-fit fallback with minimum dimension/cap and warning that dimensions change. Do not silently reduce dimensions or switch format.
 - PNG uses a dedicated local path: Lossless optimization of the original bytes, or Smart adaptive palette reduction. Canvas PNG re-encode is not compression. If JPEG selected for transparent input, show background choice (white default after explicit JPEG selection).
-- Output: actual format, original/output sizes, positive savings or honest growth, dimensions, target met/not met per file, preview, individual downloads. Never label a larger file as “% saved”.
+- Output: actual format, original/output sizes, positive savings or honest growth, dimensions, target met/not met per file, preview, individual downloads. Never label a larger file as “% saved”. One result downloads directly. Several eligible results download as `pixprepkit-compressed.zip`. Missed targets stay out of the ZIP unless the visitor includes them.
 
 **Implementation**
 For lossy encode use bounded iterative search (e.g. test quality high/low, sample/binary search between them for best output under target; cap attempts at 10–12 per size; do not assume monotonic bytes or claim mathematical optimality). Track all sampled results; choose best observed under budget, else smallest observed. PNG target search tries lossless first, then Smart palettes, and only then optional resizing down to a 128 px longest-side guard. If target impossible at allowed quality/dimensions, show not met; offer explicit reduce dimensions or change output kind. If original already meets target and keep-format/dimensions requested, return original unchanged, clearly label no re-encoding and warn original metadata remains. If same-format compression cannot beat the original, keep the original. Never pad a file to meet exact KB. If an explicit conversion grows, report “% larger” and offer the original separately. Full compressor acceptance is in docs/Compressor-tool-updated-SPEC.md.
 
 **Acceptance**
 - For fixture with feasible target, actual output bytes ≤ target and dimensions unchanged; for unreachable target show not-met, not successful. PNG quality not falsely honored. Verify transparent PNG → WebP alpha when supported and explicit JPEG flattening.
-- Quality mode generates readable chosen-format file. For deterministic fixtures, verify metrics match bytes. Batch containing corrupt file reports error and continues valid ones. Cancel/reset not replaced by late results. Verify preset labels/units.
+- Quality mode generates readable chosen-format file. For deterministic fixtures, verify metrics match bytes. Batch containing a corrupt file reports that file and continues valid ones. An entirely invalid batch stays on the input screen. Cancel/reset not replaced by late results. Start over restores compressor defaults. Verify preset labels/units and ZIP contents for multi-file downloads.
 
 ## 2. Image Resizer — /resize-image
 

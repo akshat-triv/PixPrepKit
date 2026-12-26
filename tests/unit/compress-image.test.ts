@@ -11,7 +11,10 @@ import {
   targetBytes,
   uniqueDownloadName,
 } from '../../app/lib/compress'
+import { formatBytePair, formatByteSize, formatTargetHelp, overLimitLabel } from '../../app/lib/byte-format'
+import { sanitizeArchiveName } from '../../app/lib/zip-export'
 import { inspectPngMeta } from '../../app/lib/png-meta'
+import { safeDownloadName } from '../../app/lib/image-io'
 import { png16Bytes, pngBytes, pngIccBytes } from './fixtures'
 
 test('C01 decimal targets, exact byte budgets and invalid input', () => {
@@ -28,6 +31,9 @@ test('C01 decimal targets, exact byte budgets and invalid input', () => {
   expect(() => parseTargetBytes('0.0004', 'KB')).toThrow(/1 byte/)
   expect(parseTargetBytes('0.001', 'KB')).toBe(1)
   expect(() => parseTargetBytes(String(Number.MAX_SAFE_INTEGER), 'MB')).toThrow(/smaller/)
+  expect(() => parseTargetBytes('1e2', 'KB')).toThrow(/positive/)
+  expect(() => parseTargetBytes('+20', 'KB')).toThrow(/positive/)
+  expect(parseTargetBytes('0.931', 'KB')).toBe(931)
 })
 
 test('honest size labels never call growth savings', () => {
@@ -83,8 +89,30 @@ test('resize search can go below 40 percent and stops at the usability floor', (
 
 test('duplicate download names stay unique', () => {
   const used = new Set<string>()
-  expect(uniqueDownloadName('cover-pixprep.png', used)).toBe('cover-pixprep.png')
-  expect(uniqueDownloadName('cover-pixprep.png', used)).toBe('cover-pixprep-2.png')
+  expect(uniqueDownloadName('cover.png', used)).toBe('cover.png')
+  expect(uniqueDownloadName('cover.png', used)).toBe('cover-2.png')
+  expect(uniqueDownloadName('cover.png', used)).toBe('cover-3.png')
+})
+
+test('ambiguous rounded sizes keep enough precision', () => {
+  expect(formatByteSize(946)).toBe('946 B')
+  expect(formatBytePair(946, 931)).toEqual({ left: '946 B', right: '931 B' })
+  expect(overLimitLabel(946, 931)).toBe('15 bytes over limit')
+  expect(overLimitLabel(100_001, 100_000)).toBe('1 byte over limit')
+  const close = formatBytePair(99_950, 99_951)
+  expect(close.left).not.toBe(close.right)
+  const nearLimit = formatBytePair(100_001, 100_000)
+  expect(nearLimit.left).not.toBe(nearLimit.right)
+  expect(formatTargetHelp(20_000)).toBe('Maximum file size is 20,000 bytes.')
+  expect(formatTargetHelp(1)).toBe('Maximum file size is 1 byte.')
+  expect(sizeChangeLabel(100_000, 100_001)).toBe('1 byte larger')
+})
+
+test('output names follow the verified format and archive names stay safe', () => {
+  expect(safeDownloadName('Alps.webp', '', 'png')).toBe('Alps.png')
+  expect(safeDownloadName('photo.final.png', '', 'jpeg')).toBe('photo-final.jpg')
+  expect(sanitizeArchiveName('../../etc/passwd')).toBe('passwd')
+  expect(sanitizeArchiveName('folder/image.png')).toBe('image.png')
 })
 
 test('C03 C04 PNG metadata fixtures expose hidden-alpha sources, 16-bit depth and profiles', () => {

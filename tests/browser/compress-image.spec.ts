@@ -94,7 +94,8 @@ test('impossible budget reports target not met', async ({ page }) => {
   expect(downloaded).toBe(false)
   await expect(page.locator('.result')).toContainText('Target missed')
   await expect(page.locator('#status')).toContainText('missed')
-  await page.getByLabel('Include files that missed the target').check()
+  await expect(page.getByLabel('Include files that missed the target')).toHaveCount(0)
+  await expect(page.locator('form.controls button.primary')).toHaveText('Download anyway')
   const file = await downloadPrimary(page)
   expect((await readFile(await file.path())).byteLength).toBeGreaterThan(1000)
 })
@@ -179,7 +180,7 @@ test('batch continues after a corrupt file', async ({ page }) => {
     },
   ])
   await expect(page.locator('.item')).toHaveCount(2)
-  await expect(page.locator('.item').nth(1)).toContainText(/JPG, PNG or WebP|still|could not read/i)
+  await expect(page.locator('.item').nth(1)).toContainText(/JPG, PNG or WebP|still|could not read|damaged/i)
   const file = await compressAndDownload(page)
   expect(file.suggestedFilename()).toMatch(/\.png$/)
   await expect(page.locator('.result')).toHaveCount(2)
@@ -241,6 +242,9 @@ test('C01 invalid custom targets stay inline', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText(/positive|target/i)
   await page.getByLabel('Size', { exact: true }).fill('0')
   await expect(page.getByRole('alert')).toBeVisible()
+  await page.getByLabel('Size', { exact: true }).fill('1e2')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.locator('form.controls button.primary')).toBeDisabled()
 })
 
 test('C02 already compact PNG keeps original bytes and never reports negative savings', async ({ page }) => {
@@ -473,10 +477,14 @@ test('C12 mixed batch keeps per-file results and unique downloads', async ({ pag
   await expect(page.locator('.result')).toHaveCount(20)
   await expect(page.locator('#status')).toContainText(/met/)
   await expect(page.locator('#status')).toContainText(/missed|failed/)
-  const names: string[] = []
-  page.on('download', (download) => names.push(download.suggestedFilename()))
-  await page.locator('form.controls button.primary').click()
-  await expect.poll(() => names.length).toBeGreaterThan(0)
+  const includeMisses = page.getByLabel('Include files that missed the target')
+  if (await includeMisses.count()) await includeMisses.check()
+  const archive = await downloadPrimary(page)
+  expect(archive.suggestedFilename()).toBe('pixprepkit-compressed.zip')
+  const { unzipSync } = await import('fflate')
+  const entries = unzipSync(new Uint8Array(await readFile(await archive.path())))
+  const names = Object.keys(entries)
+  expect(names.length).toBeGreaterThan(1)
   expect(new Set(names).size).toBe(names.length)
 })
 
@@ -551,3 +559,205 @@ test('C15 PNG codecs stay local and off the homepage', async ({ page }) => {
   await expect(page.locator('.result')).toContainText('PNG')
   expect(compressRequests.some((url) => url.includes('127.0.0.1:4178') && /\.wasm|png\.worker|oxipng/.test(url))).toBe(true)
 })
+
+async function unzipDownload(file: { path: () => Promise<string | null> }) {
+  const { unzipSync } = await import('fflate')
+  const buffer = await readFile(await file.path())
+  return unzipSync(new Uint8Array(buffer))
+}
+
+test('single-image download is a valid image rather than a ZIP', async ({ page }) => {
+  await openCompress(page)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'solo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBytes(20, 16)),
+  })
+  const file = await compressAndDownload(page)
+  expect(file.suggestedFilename()).toMatch(/\.png$/)
+  expect(file.suggestedFilename()).not.toMatch(/\.zip$/)
+  const buffer = await readFile(await file.path())
+  expect(buffer.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+  await expect(page.getByText(/met ·/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Download all/ })).toHaveCount(0)
+})
+
+test('six compressed images download as one ZIP of verified outputs', async ({ page }) => {
+  await openCompress(page)
+  await page.locator('input[type=file]').setInputFiles(
+    Array.from({ length: 6 }, (_, index) => ({
+      name: 'batch-' + index + '.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(pngBytes(18, 14)),
+    })),
+  )
+  await compressCurrent(page)
+  await expect(page.locator('form.controls button.primary')).toHaveText('Download all (6)')
+  const file = await downloadPrimary(page)
+  expect(file.suggestedFilename()).toBe('pixprepkit-compressed.zip')
+  const entries = await unzipDownload(file)
+  const names = Object.keys(entries)
+  expect(names).toHaveLength(6)
+  for (const name of names) {
+    const bytes = Buffer.from(entries[name]!)
+    expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+    expect(decodeRgba(bytes)).toMatchObject({ width: 18, height: 14 })
+  }
+})
+
+test('ZIP export omits missed targets unless they are included', async ({ page }) => {
+  await openCompress(page)
+  const jpeg = await noisyJpeg(page, 220, 160)
+  await page.locator('input[type=file]').setInputFiles([
+    ...Array.from({ length: 5 }, (_, index) => ({
+      name: 'small-' + index + '.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(pngBytes(12, 10)),
+    })),
+    { name: 'wide.jpg', mimeType: 'image/jpeg', buffer: jpeg },
+  ])
+  await page.getByLabel('Maximum size').check()
+  await page.getByLabel('Custom size').check()
+  await page.getByLabel('Size', { exact: true }).fill('1')
+  await compressCurrent(page)
+  const missed = await page.locator('.result').filter({ hasText: 'Target missed' }).count()
+  expect(missed).toBeGreaterThan(0)
+  const first = await downloadPrimary(page)
+  const firstEntries = await unzipDownload(first)
+  expect(Object.keys(firstEntries)).toHaveLength(6 - missed)
+  await page.getByLabel('Include files that missed the target').check()
+  const second = await downloadPrimary(page)
+  const secondEntries = await unzipDownload(second)
+  expect(Object.keys(secondEntries)).toHaveLength(6)
+})
+
+test('duplicate ZIP names stay unique and keep the output extension', async ({ page }) => {
+  await openCompress(page)
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'image.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(10, 10)) },
+    { name: 'image.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(11, 10)) },
+    { name: 'image.webp', mimeType: 'image/png', buffer: Buffer.from(pngBytes(12, 10)) },
+  ])
+  await page.getByLabel('Save as').selectOption('png')
+  await compressCurrent(page)
+  const file = await downloadPrimary(page)
+  const names = Object.keys(await unzipDownload(file)).sort()
+  expect(names).toEqual(['image-2.png', 'image-3.png', 'image.png'])
+})
+
+test('a mixed batch keeps valid images and reports the corrupt file', async ({ page }) => {
+  await openCompress(page)
+  await page.locator('input[type=file]').setInputFiles([
+    ...Array.from({ length: 6 }, (_, index) => ({
+      name: 'ok-' + index + '.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(pngBytes(14, 10)),
+    })),
+    { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not-an-image') },
+  ])
+  await expect(page.locator('#preview')).toBeVisible()
+  await expect(page.getByText('6 images added · 1 file skipped')).toBeVisible()
+  await expect(page.getByText('broken.png — This image is damaged or cannot be opened.')).toBeVisible()
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(page.getByText('6 images added · 1 file skipped')).toHaveCount(0)
+  await compressCurrent(page)
+  await expect(page.locator('.result')).toHaveCount(7)
+})
+
+test('an entirely invalid batch stays on the input screen', async ({ page }) => {
+  await openCompress(page)
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('nope') },
+    { name: 'also-bad.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(8, 8, { truncate: true })) },
+  ])
+  await expect(page.locator('#notice')).toContainText(/damaged|JPG, PNG or WebP|still/i)
+  await expect(page.getByRole('button', { name: /Open image/ })).toBeVisible()
+})
+
+test('twenty valid images compress within the existing batch limit', async ({ page }) => {
+  await openCompress(page)
+  await page.locator('input[type=file]').setInputFiles(
+    Array.from({ length: 20 }, (_, index) => ({
+      name: 'tile-' + index + '.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(pngBytes(8, 8)),
+    })),
+  )
+  await expect(page.locator('.item')).toHaveCount(20)
+  await compressCurrent(page)
+  await expect(page.locator('.result')).toHaveCount(20)
+  await expect(page.locator('form.controls button.primary')).toHaveText(/Download all \(20\)/)
+})
+
+test('Start over restores compressor defaults', async ({ page }) => {
+  await openCompress(page)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'tiny.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBytes(12, 10)),
+  })
+  await page.getByLabel('Maximum size').check()
+  await page.getByLabel('Save as').selectOption('jpeg')
+  await page.getByLabel('Custom size').check()
+  await page.getByLabel('Size', { exact: true }).fill('42')
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'tiny.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBytes(12, 10)),
+  })
+  await expect(page.getByLabel('Quality')).toBeChecked()
+  await expect(page.getByLabel('Maximum size')).not.toBeChecked()
+  await expect(page.getByLabel('Save as')).toHaveValue('keep')
+  await expect(page.getByLabel('Custom size')).toHaveCount(0)
+})
+
+test('target helper text follows the selected limit', async ({ page }) => {
+  await openCompress(page)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'tiny.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBytes(12, 10)),
+  })
+  await page.getByLabel('Maximum size').check()
+  await expect(page.getByText('Maximum file size is 100,000 bytes.')).toBeVisible()
+  await page.getByLabel('Target preset').selectOption('20 KB')
+  await expect(page.getByText('Maximum file size is 20,000 bytes.')).toBeVisible()
+  await page.getByLabel('Custom size').check()
+  await page.getByLabel('Size', { exact: true }).fill('0.931')
+  await expect(page.getByText('Maximum file size is 931 bytes.')).toBeVisible()
+  await page.getByLabel('Size', { exact: true }).fill('1e2')
+  await expect(page.getByText(/Maximum file size is/)).toHaveCount(0)
+})
+
+test('JPEG background appears only when flattening is required', async ({ page }) => {
+  await openCompress(page)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'opaque.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBytes(16, 12)),
+  })
+  await page.getByLabel('Save as').selectOption('jpeg')
+  await expect(page.getByLabel('JPEG background')).toHaveCount(0)
+  await page.getByLabel('Save as').selectOption('png')
+  await expect(page.getByLabel('JPEG background')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'alpha.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBytes(16, 12, { alpha: true })),
+  })
+  await page.getByLabel('Save as').selectOption('jpeg')
+  await expect(page.getByLabel('JPEG background')).toBeVisible()
+})
+
+test('converted Alps download uses the PNG filename', async ({ page }) => {
+  await openCompress(page)
+  await page.getByRole('button', { name: /Try .*sample/ }).click()
+  await page.getByLabel('Save as').selectOption('png')
+  await compressCurrent(page)
+  await expect(page.getByRole('button', { name: 'Download original Alps.webp' })).toBeVisible()
+  const file = await downloadPrimary(page)
+  expect(file.suggestedFilename()).toBe('Alps.png')
+})
+
