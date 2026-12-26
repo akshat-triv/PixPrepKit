@@ -36,6 +36,26 @@ export function serializeDecode<T>(work: () => Promise<T>) {
   return run
 }
 
+function pngBlobFromCanvas(canvas: HTMLCanvasElement) {
+  const data = canvas.toDataURL('image/png')
+  const comma = data.indexOf(',')
+  const binary = atob(comma >= 0 ? data.slice(comma + 1) : '')
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  canvas.width = 0
+  return new Blob([bytes], { type: 'image/png' })
+}
+
+async function encodeThumb(bitmap: ImageBitmap, w: number, h: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('preview')
+  ctx.drawImage(bitmap, 0, 0, w, h)
+  return pngBlobFromCanvas(canvas)
+}
+
 async function makeThumb(file: File, signal?: AbortSignal) {
   return serializeDecode(async () => {
     const decoded = await decodeImage(file, signal)
@@ -43,15 +63,7 @@ async function makeThumb(file: File, signal?: AbortSignal) {
       const scale = Math.min(1, THUMB / Math.max(decoded.width, decoded.height))
       const w = Math.max(1, Math.round(decoded.width * scale))
       const h = Math.max(1, Math.round(decoded.height * scale))
-      const canvas = document.createElement('canvas')
-      canvas.width = w
-      canvas.height = h
-      const ctx = canvas.getContext('2d')
-      if (!ctx) throw new Error('preview')
-      ctx.drawImage(decoded.bitmap, 0, 0, w, h)
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-      canvas.width = 0
-      if (!blob) throw new Error('preview')
+      const blob = await encodeThumb(decoded.bitmap, w, h)
       return {
         thumbUrl: createPreviewUrl(blob),
         width: decoded.width,

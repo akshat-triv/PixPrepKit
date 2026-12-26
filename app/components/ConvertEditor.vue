@@ -4,7 +4,6 @@ import { formatByteSize } from '~/lib/byte-format'
 import {
   CONVERT_COPY,
   CONVERT_DEFAULTS,
-  convertActionLabel,
   convertControlState,
   convertDownloadNames,
   convertFormatLabel,
@@ -23,6 +22,7 @@ import {
   sniffFormat,
   type StillFormat,
 } from '~/lib/image-io'
+import { queueItemToListItem } from '~/lib/image-list'
 
 interface ResultRow {
   id: string
@@ -89,6 +89,15 @@ const summary = computed(() => {
   return (items.value.length > 1 ? items.value.length + ' images' : formatByteSize(item.file.size) + ' original') +
     (item.width ? ' · ' + item.width + ' × ' + item.height + ' px' : '')
 })
+const listItems = computed(() =>
+  items.value.map((item) =>
+    queueItemToListItem(item, {
+      error: itemError(item) || undefined,
+      sizeLabel: formatByteSize(item.file.size),
+      status: processingId.value === item.id ? 'processing' : undefined,
+    }),
+  ),
+)
 const settingsKey = computed(() =>
   JSON.stringify({
     format: format.value,
@@ -97,22 +106,12 @@ const settingsKey = computed(() =>
     keepOriginal: keepOriginal.value,
   }),
 )
-const duplicateNames = computed(() => {
-  const counts: Record<string, number> = {}
-  for (const item of items.value) counts[item.file.name] = (counts[item.file.name] || 0) + 1
-  return counts
-})
-
-function nameOccurrence(item: (typeof items.value)[number]) {
-  return items.value.filter((entry) => entry.file.name === item.file.name).findIndex((entry) => entry.id === item.id) + 1
-}
-
-function isDuplicateName(item: (typeof items.value)[number]) {
-  return (duplicateNames.value[item.file.name] || 0) > 1
-}
-
 function rowById(id: string) {
   return results.value.find((row) => row.id === id)
+}
+
+function queueItem(id: string) {
+  return items.value.find((item) => item.id === id)
 }
 
 function itemError(item: (typeof items.value)[number]) {
@@ -121,12 +120,6 @@ function itemError(item: (typeof items.value)[number]) {
 
 function outputName(row: ResultRow) {
   return downloadNames.value[row.id] || ''
-}
-
-function sourceLine(item: (typeof items.value)[number]) {
-  if (item.error) return ''
-  const size = formatByteSize(item.file.size)
-  return item.width && item.height ? size + ' · ' + item.width + ' × ' + item.height + ' px' : size
 }
 
 function resultLine(row: ResultRow) {
@@ -516,61 +509,39 @@ onBeforeUnmount(() => {
       <canvas id="preview" ref="preview" class="checker" aria-label="Image preview" />
     </template>
     <template #queue>
-      <div
-        v-for="item in items"
-        :key="item.id"
-        class="item convert-card"
-        :class="{ selected: item.id === selectedId }"
-        :aria-current="item.id === selectedId ? 'true' : undefined"
+      <ImageList
+        :items="listItems"
+        :active-id="selectedId"
+        :disabled="busy"
+        removable
+        @select="(id) => { const item = items.find((entry) => entry.id === id); if (item) void showPreview(item) }"
+        @remove="removeItem"
       >
-        <div class="convert-card-head">
-          <img v-if="item.thumbUrl" :src="item.thumbUrl" alt="">
-          <span :title="item.file.name">{{ item.file.name }}</span>
-          <button
-            v-if="!item.error"
-            type="button"
-            class="text-btn"
-            :disabled="busy"
-            :aria-label="convertActionLabel('Preview', item.file.name, nameOccurrence(item), isDuplicateName(item))"
-            @click="showPreview(item)"
-          >
-            Preview
-          </button>
-          <button
-            type="button"
-            class="convert-remove"
-            :data-remove="item.id"
-            :disabled="busy"
-            :aria-label="convertActionLabel('Remove', item.file.name, nameOccurrence(item), isDuplicateName(item))"
-            @click="removeItem(item.id)"
-          >
-            <SiteIcon name="x" />
-          </button>
-        </div>
-        <p v-if="!item.error" class="convert-meta">{{ sourceLine(item) }}</p>
-        <p v-if="item.error" :id="'convert-error-' + item.id" class="error">{{ itemError(item) }}</p>
-        <p v-else-if="processingId === item.id" class="convert-meta" role="status">Processing</p>
-        <div v-else-if="rowById(item.id)" class="result">
-          <p v-if="rowById(item.id)?.error" :id="'convert-error-' + item.id" class="error">{{ rowById(item.id)?.error }}</p>
-          <template v-else>
-            <p class="result-line">{{ statusFor(item) === 'Original kept' ? 'Original kept' : resultLine(rowById(item.id)!) }}</p>
-            <p v-if="rowById(item.id)?.kept" class="soft">Original metadata may remain.</p>
-            <p v-if="outputName(rowById(item.id)!)" class="convert-meta">{{ outputName(rowById(item.id)!) }}</p>
-            <div v-if="!singleDownload" class="result-actions">
-              <button
-                type="button"
-                class="text-btn"
-                :aria-label="'Download ' + outputName(rowById(item.id)!)"
-                @click="saveRow(rowById(item.id)!)"
-              >
-                Download
-              </button>
-            </div>
-          </template>
-        </div>
-        <p v-else-if="!item.error" class="convert-meta">{{ statusFor(item) }}</p>
-      </div>
-      <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
+        <template #result="{ item }">
+          <div v-if="!item.error && rowById(item.id)" class="result">
+            <p v-if="rowById(item.id)?.error" :id="'convert-error-' + item.id" class="error">{{ rowById(item.id)?.error }}</p>
+            <template v-else>
+              <p class="result-line">{{ statusFor(queueItem(item.id)!) === 'Original kept' ? 'Original kept' : resultLine(rowById(item.id)!) }}</p>
+              <p v-if="rowById(item.id)?.kept" class="soft">Original metadata may remain.</p>
+              <p v-if="outputName(rowById(item.id)!)" class="image-list-meta">{{ outputName(rowById(item.id)!) }}</p>
+              <div v-if="!singleDownload" class="result-actions">
+                <button
+                  type="button"
+                  class="text-btn"
+                  :aria-label="'Download ' + outputName(rowById(item.id)!)"
+                  @click="saveRow(rowById(item.id)!)"
+                >
+                  Download
+                </button>
+              </div>
+            </template>
+          </div>
+          <p v-else-if="!item.error && processingId !== item.id" class="image-list-meta">{{ statusFor(queueItem(item.id)!) }}</p>
+        </template>
+        <template #after>
+          <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
+        </template>
+      </ImageList>
     </template>
     <label>
       Convert to

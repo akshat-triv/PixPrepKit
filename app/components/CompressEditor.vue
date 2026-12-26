@@ -23,6 +23,7 @@ import {
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import { queueItemToListItem } from '~/lib/image-list'
 
 interface ResultRow extends Partial<CompressOutcome> {
   id: string
@@ -86,6 +87,14 @@ const summary = computed(() => {
   const size = item.width && item.height ? item.width + ' × ' + item.height + ' px' : ''
   return (count > 1 ? count + ' images' : formatByteSize(item.file.size) + ' original') + (size ? ' · ' + size : '')
 })
+const listItems = computed(() =>
+  items.value.map((item) =>
+    queueItemToListItem(item, {
+      error: rowById(item.id) ? undefined : item.error ? friendlyReason(item.error) : undefined,
+      sizeLabel: formatByteSize(item.file.size),
+    }),
+  ),
+)
 const targetError = computed(() => {
   if (mode.value !== 'target' || !useCustom.value) return ''
   try {
@@ -610,86 +619,77 @@ onBeforeUnmount(() => {
       <canvas id="preview" ref="preview" class="checker" aria-label="Image preview" />
     </template>
     <template #queue>
-      <div v-if="skipNotice" class="skip-summary" role="status">
-        <p>{{ skipNotice }}</p>
-        <ul>
-          <li v-for="file in skipped" :key="file.name + file.reason">{{ file.name }} — {{ file.reason }}</li>
-        </ul>
-        <button type="button" class="text-btn" @click="skipNotice = ''; skipped = []">Dismiss</button>
-      </div>
-      <div v-if="hasResults" class="preview-toggle" role="group" aria-label="Preview source">
-        <button type="button" class="text-btn" :aria-pressed="previewKind === 'original'" @click="previewKind = 'original'">
-          Original
-        </button>
-        <button type="button" class="text-btn" :aria-pressed="previewKind === 'result'" @click="previewKind = 'result'">
-          Result
-        </button>
-      </div>
-      <div
-        v-for="item in items"
-        :key="item.id"
-        class="item compress-card"
-        :class="{ selected: item.id === selectedId }"
-        :aria-current="item.id === selectedId ? 'true' : undefined"
+      <ImageList
+        :items="listItems"
+        :active-id="selectedId"
+        :disabled="state === 'processing' || downloadBusy"
+        @select="(id) => { const item = items.find((entry) => entry.id === id); if (item) void showPreview(item) }"
       >
-        <div class="compress-card-head">
-          <img v-if="item.thumbUrl" :src="item.thumbUrl" alt="">
-          <span :title="item.file.name">{{ item.file.name }}</span>
-          <span v-if="item.error" class="error">{{ friendlyReason(item.error) }}</span>
-          <button
-            v-else
-            type="button"
-            class="text-btn"
-            :aria-label="'Preview ' + item.file.name"
-            @click="showPreview(item)"
+        <template #before>
+          <div v-if="skipNotice" class="skip-summary" role="status">
+            <p>{{ skipNotice }}</p>
+            <ul>
+              <li v-for="file in skipped" :key="file.name + file.reason">{{ file.name }} — {{ file.reason }}</li>
+            </ul>
+            <button type="button" class="text-btn" @click="skipNotice = ''; skipped = []">Dismiss</button>
+          </div>
+          <div v-if="hasResults" class="preview-toggle" role="group" aria-label="Preview source">
+            <button type="button" class="text-btn" :aria-pressed="previewKind === 'original'" @click="previewKind = 'original'">
+              Original
+            </button>
+            <button type="button" class="text-btn" :aria-pressed="previewKind === 'result'" @click="previewKind = 'result'">
+              Result
+            </button>
+          </div>
+        </template>
+        <template #result="{ item }">
+          <div v-if="rowById(item.id)" class="result">
+            <template v-if="rowById(item.id)?.error">{{ rowById(item.id)?.error }}</template>
+            <template v-else>
+              <p class="result-line">{{ sizeLine(rowById(item.id)!) }}</p>
+              <p class="result-line">{{ statusText(rowById(item.id)!) }}</p>
+              <p v-if="rowById(item.id)?.limitation" class="soft">{{ rowById(item.id)?.limitation }}</p>
+              <p v-if="rowById(item.id)?.usedOriginal" class="soft">Original metadata may remain.</p>
+              <p v-if="nextHint(rowById(item.id)!)" class="soft">{{ nextHint(rowById(item.id)!) }}</p>
+              <div v-if="!singleImage || showOriginalAction(rowById(item.id)!)" class="result-actions">
+                <button
+                  v-if="!singleImage"
+                  type="button"
+                  class="text-btn"
+                  :aria-label="(rowById(item.id)?.met === false ? 'Download anyway ' : 'Download ') + outputName(rowById(item.id)!)"
+                  @click="saveRow(rowById(item.id)!)"
+                >
+                  {{ rowById(item.id)?.met === false ? 'Download anyway' : 'Download' }}
+                </button>
+                <button
+                  v-if="showOriginalAction(rowById(item.id)!)"
+                  type="button"
+                  class="text-btn"
+                  :aria-label="'Download original ' + outputName(rowById(item.id)!, true)"
+                  @click="saveRow(rowById(item.id)!, true)"
+                >
+                  Download original
+                </button>
+              </div>
+            </template>
+          </div>
+        </template>
+        <template #after>
+          <p v-if="hasResults && mode === 'target' && !singleImage" class="soft">
+            {{ metCount }} met · {{ missedCount }} missed · {{ failedCount }} failed
+          </p>
+          <CheckInput
+            v-if="hasResults && mode === 'target' && missedCount && !singleImage"
+            v-model="includeMisses"
+            name="include-misses"
           >
-            Preview
-          </button>
-        </div>
-        <div v-if="rowById(item.id)" class="result">
-          <template v-if="rowById(item.id)?.error">{{ rowById(item.id)?.error }}</template>
-          <template v-else>
-            <p class="result-line">{{ sizeLine(rowById(item.id)!) }}</p>
-            <p class="result-line">{{ statusText(rowById(item.id)!) }}</p>
-            <p v-if="rowById(item.id)?.limitation" class="soft">{{ rowById(item.id)?.limitation }}</p>
-            <p v-if="rowById(item.id)?.usedOriginal" class="soft">Original metadata may remain.</p>
-            <p v-if="nextHint(rowById(item.id)!)" class="soft">{{ nextHint(rowById(item.id)!) }}</p>
-            <div v-if="!singleImage || showOriginalAction(rowById(item.id)!)" class="result-actions">
-              <button
-                v-if="!singleImage"
-                type="button"
-                class="text-btn"
-                :aria-label="(rowById(item.id)?.met === false ? 'Download anyway ' : 'Download ') + outputName(rowById(item.id)!)"
-                @click="saveRow(rowById(item.id)!)"
-              >
-                {{ rowById(item.id)?.met === false ? 'Download anyway' : 'Download' }}
-              </button>
-              <button
-                v-if="showOriginalAction(rowById(item.id)!)"
-                type="button"
-                class="text-btn"
-                :aria-label="'Download original ' + outputName(rowById(item.id)!, true)"
-                @click="saveRow(rowById(item.id)!, true)"
-              >
-                Download original
-              </button>
-            </div>
-          </template>
-        </div>
-      </div>
-      <p v-if="hasResults && mode === 'target' && !singleImage" class="soft">
-        {{ metCount }} met · {{ missedCount }} missed · {{ failedCount }} failed
-      </p>
-      <CheckInput
-        v-if="hasResults && mode === 'target' && missedCount && !singleImage"
-        v-model="includeMisses"
-        name="include-misses"
-      >
-        Include files that missed the target
-      </CheckInput>
-      <p v-if="downloadHint" class="soft">{{ downloadHint }}</p>
-      <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
-      <button v-if="downloadError" type="button" class="text-btn" @click="submit">Retry download</button>
+            Include files that missed the target
+          </CheckInput>
+          <p v-if="downloadHint" class="soft">{{ downloadHint }}</p>
+          <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
+          <button v-if="downloadError" type="button" class="text-btn" @click="submit">Retry download</button>
+        </template>
+      </ImageList>
     </template>
     <RadioInput v-model="mode" name="mode" value="quality">Quality</RadioInput>
     <RadioInput v-model="mode" name="mode" value="target">Maximum size</RadioInput>

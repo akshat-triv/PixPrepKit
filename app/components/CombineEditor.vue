@@ -11,12 +11,14 @@ import {
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import { formatByteSize } from '~/lib/byte-format'
+import { queueItemToListItem } from '~/lib/image-list'
 
 const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
-const { items, replace, clear: clearQueue } = useImageQueue(20)
+const { items, replace, remove, clear: clearQueue } = useImageQueue(20)
 const preview = ref<HTMLCanvasElement>()
 const vertical = ref(false)
 const gap = ref(0)
@@ -44,6 +46,13 @@ const layout = computed(() => {
 })
 const summary = computed(() =>
   layout.value ? layout.value.w + ' × ' + layout.value.h + ' px' : items.value.length + ' images',
+)
+const listItems = computed(() =>
+  items.value.map((item) =>
+    queueItemToListItem(item, {
+      sizeLabel: formatByteSize(item.file.size),
+    }),
+  ),
 )
 
 async function drawPreview() {
@@ -99,17 +108,30 @@ async function sample() {
   }
 }
 
-function move(index: number, delta: number) {
+function applyOrder(from: number, to: number, swap: boolean) {
+  if (from === to || from < 0 || to < 0 || from >= items.value.length || to >= items.value.length) return
   const next = [...items.value]
-  const swap = index + delta
-  if (swap < 0 || swap >= next.length) return
-  ;[next[index], next[swap]] = [next[swap]!, next[index]!]
+  if (swap) {
+    ;[next[from], next[to]] = [next[to]!, next[from]!]
+  } else {
+    const [moved] = next.splice(from, 1)
+    if (!moved) return
+    next.splice(to, 0, moved)
+  }
   items.value = next
   void drawPreview()
 }
 
-function remove(id: string) {
-  items.value = items.value.filter((item) => item.id !== id)
+function moveItem(payload: { fromIndex: number; toIndex: number }) {
+  applyOrder(payload.fromIndex, payload.toIndex, true)
+}
+
+function reorderItems(payload: { fromIndex: number; toIndex: number }) {
+  applyOrder(payload.fromIndex, payload.toIndex, false)
+}
+
+function removeItem(id: string) {
+  remove(id)
   if (!items.value.length) reset()
   else void drawPreview()
 }
@@ -176,14 +198,16 @@ onBeforeUnmount(reset)
       <canvas id="preview" ref="preview" class="checker" aria-label="Image preview" />
     </template>
     <template #queue>
-      <div v-for="(item, index) in items" :key="item.id" class="item">
-        <img v-if="item.thumbUrl" :src="item.thumbUrl" alt="">
-        <span>{{ item.file.name }}</span>
-        <span v-if="item.error" class="error">{{ item.error }}</span>
-        <button v-if="index > 0" type="button" :aria-label="'Move ' + item.file.name + ' up'" @click="move(index, -1)">Move up</button>
-        <button v-if="index < items.length - 1" type="button" @click="move(index, 1)">Move down</button>
-        <button type="button" :aria-label="'Remove ' + item.file.name" @click="remove(item.id)">Remove</button>
-      </div>
+      <ImageList
+        :items="listItems"
+        :selectable="false"
+        numbered
+        reorderable
+        removable
+        @move="moveItem"
+        @reorder="reorderItems"
+        @remove="removeItem"
+      />
     </template>
     <label>
       Direction

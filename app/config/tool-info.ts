@@ -275,7 +275,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         icon: 'stack',
         title: 'Page order',
-        body: 'Each image becomes one page, in the order shown in the list. Move pages up or down before you download. A file that cannot be read blocks export until you remove it.',
+        body: 'Each image becomes one page, in the order shown in the list. Add more images, drag a page, or use Move up and Move down. A file that cannot be read blocks export until you remove it.',
       },
       {
         icon: 'file',
@@ -292,7 +292,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'Can I combine several photos into one PDF?',
         a: [
-          text('Yes. Add up to 20 still images. Each one is placed on its own page. If you instead want the photos joined into a single image, use '),
+          text('Yes. Add up to 20 still images, including extra pages after the first upload. Each one is placed on its own page. If you instead want the photos joined into a single image, use '),
           link('Combine Images', '/combine-images'),
           text('.'),
         ],
@@ -306,7 +306,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'Why is there white space around my image?',
         a: [
-          text('The image is fitted inside the page and margins without stretching. A photo with different proportions from the page will leave space on two sides. Reduce the margin if you need the image larger.'),
+          text('The preview shows the white page, margins and fitted image. A photo with different proportions from the page will leave space on two sides. Reduce the margin if you need the image larger.'),
         ],
       },
       {

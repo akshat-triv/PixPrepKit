@@ -40,6 +40,16 @@ async function openResize(page: Page) {
   await expect(page.getByRole('button', { name: /Try .*sample/ })).toBeVisible()
 }
 
+async function waitForResizeReady(page: Page) {
+  await expect(page.locator('#preview')).toBeVisible()
+  await expect(page.locator('#file-summary')).toContainText(/\d+ × \d+ px/)
+  const summary = (await page.locator('#file-summary').textContent()) || ''
+  const size = summary.match(/(\d+) × (\d+) px/)
+  expect(size).toBeTruthy()
+  await expect(page.getByLabel('Width (px)')).toHaveValue(size![1])
+  await expect(page.getByLabel('Height (px)')).toHaveValue(size![2])
+}
+
 test('percent, fit and stretch downloads match the requested geometry', async ({ page }) => {
   await openResize(page)
   await page.locator('input[type=file]').setInputFiles({
@@ -155,8 +165,9 @@ test('clearing width or height keeps the editor mounted and blocks export', asyn
   page.on('pageerror', (error) => errors.push(error.message))
   await openResize(page)
   await page.getByRole('button', { name: /Try .*sample/ }).click()
-  await expect(page.locator('#preview')).toBeVisible()
+  await waitForResizeReady(page)
   await page.getByLabel('Width (px)').fill('')
+  await expect(page.getByLabel('Width (px)')).toHaveValue('')
   await expect(page.locator('#preview')).toBeVisible()
   await expect(page.locator('.edit-layout')).toBeVisible()
   await expect(page.locator('form.controls button.primary')).toBeDisabled()
@@ -166,6 +177,7 @@ test('clearing width or height keeps the editor mounted and blocks export', asyn
   await expect(page.locator('form.controls button.primary')).toBeEnabled()
 
   await page.getByLabel('Height (px)').fill('')
+  await expect(page.getByLabel('Height (px)')).toHaveValue('')
   await expect(page.locator('#preview')).toBeVisible()
   await expect(page.locator('form.controls button.primary')).toBeDisabled()
   await page.getByLabel('Height (px)').blur()
@@ -181,6 +193,7 @@ test('invalid pixel values are rejected without clamping', async ({ page }) => {
     buffer: await raster(page, 400, 200),
   })
   await expect(page.locator('#preview')).toBeVisible()
+  await expect(page.getByLabel('Width (px)')).toHaveValue('400')
   for (const value of ['0', '-3', '12.5', '1e2', '8193']) {
     await page.getByLabel('Width (px)').fill(value)
     await page.getByLabel('Width (px)').blur()
