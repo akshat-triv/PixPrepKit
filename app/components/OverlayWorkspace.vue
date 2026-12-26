@@ -146,33 +146,35 @@ onBeforeUnmount(() => {
 defineExpose({ canvas, measure })
 </script>
 <template>
-  <div
-    ref="frame"
-    class="overlay-frame"
-    :style="{ cursor }"
-    tabindex="0"
-    role="application"
-    aria-label="Watermark preview. Drag the overlay to move, use a corner to resize, or the top handle to rotate."
-    @pointerdown="onPointerDown"
-    @pointermove="onPointerMove"
-    @pointerup="finish($event, true)"
-    @pointercancel="finish($event, false)"
-    @lostpointercapture="finish($event, false)"
-    @keydown="onKey"
-  >
-    <canvas id="preview" ref="canvas" class="checker" aria-label="Image preview" />
-    <div v-if="selected && box && interactive && !repeated" class="overlay-selection" aria-hidden="true">
-      <div
-        class="overlay-box"
-        :style="{
-          left: ((box.cx - box.drawW / 2) / image.w) * display.w + 'px',
-          top: ((box.cy - box.drawH / 2) / image.h) * display.h + 'px',
-          width: (box.drawW / image.w) * display.w + 'px',
-          height: (box.drawH / image.h) * display.h + 'px',
-          transform: 'rotate(' + box.rotation + 'deg)',
-        }"
-      >
-        <span v-for="handle in ['nw', 'ne', 'sw', 'se', 'rotate']" :key="handle" class="overlay-handle" :class="handle" :data-handle="handle" />
+  <div class="crop-stage overlay-stage">
+    <div
+      ref="frame"
+      class="overlay-frame"
+      :style="{ cursor }"
+      tabindex="0"
+      role="application"
+      aria-label="Watermark preview. Drag the overlay to move, use a corner to resize, or the top handle to rotate."
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="finish($event, true)"
+      @pointercancel="finish($event, false)"
+      @lostpointercapture="finish($event, false)"
+      @keydown="onKey"
+    >
+      <canvas id="preview" ref="canvas" class="checker" aria-label="Image preview" />
+      <div v-if="selected && box && interactive && !repeated" class="overlay-selection" aria-hidden="true">
+        <div
+          class="overlay-box"
+          :style="{
+            left: ((box.cx - box.drawW / 2) / image.w) * display.w + 'px',
+            top: ((box.cy - box.drawH / 2) / image.h) * display.h + 'px',
+            width: (box.drawW / image.w) * display.w + 'px',
+            height: (box.drawH / image.h) * display.h + 'px',
+            transform: 'rotate(' + box.rotation + 'deg)',
+          }"
+        >
+          <span v-for="handle in ['nw', 'ne', 'sw', 'se', 'rotate']" :key="handle" class="overlay-handle" :class="handle" :data-handle="handle" />
+        </div>
       </div>
     </div>
   </div>

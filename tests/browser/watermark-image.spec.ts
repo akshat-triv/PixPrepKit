@@ -477,3 +477,35 @@ for (const [format, w, h] of [['jpeg', 300, 600], ['webp', 240, 240]] as const) 
     await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeEnabled()
   })
 }
+
+test('watermark preview uses the Crop toolbar and stage layout', async ({ page }) => {
+  const measure = () => page.evaluate(() => {
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    const toolbar = rect('.preview .crop-toolbar')
+    const stage = rect('.preview .crop-stage')
+    const preview = rect('.preview')
+    const canvas = rect('#preview')
+    const root = document.documentElement
+    return {
+      nested: Boolean(document.querySelector('.crop-stage .crop-toolbar')),
+      gap: Math.round(stage.top - toolbar.bottom),
+      toolbarLeft: Math.round(toolbar.left - preview.left),
+      stageLeft: Math.round(stage.left - preview.left),
+      stageRight: Math.round(preview.right - stage.right),
+      centred: Math.abs((canvas.left + canvas.right - stage.left - stage.right) / 2) <= 1,
+      contained: canvas.top >= stage.top && canvas.bottom <= stage.bottom && canvas.left >= stage.left && canvas.right <= stage.right,
+      overflow: root.scrollWidth - root.clientWidth,
+    }
+  })
+  const expected = { nested: false, gap: 12, toolbarLeft: 0, stageLeft: 0, stageRight: 0, centred: true, contained: true, overflow: 0 }
+  for (const [width, height] of [[600, 600], [1600, 300], [300, 1600], [4000, 3000]] as const) {
+    await page.setViewportSize({ width: 1348, height: 1000 })
+    await page.goto('/watermark-image')
+    await page.locator('input[type=file]').setInputFiles({ name: 'one.png', mimeType: 'image/png', buffer: await solid(page, '#2244aa', width, height) })
+    await expect(page.locator('#preview')).toBeVisible()
+    for (const viewport of [320, 390, 870, 1440]) {
+      await page.setViewportSize({ width: viewport, height: 900 })
+      await expect.poll(measure, { message: width + 'x' + height + ' at ' + viewport }).toEqual(expected)
+    }
+  }
+})

@@ -916,7 +916,7 @@ onBeforeUnmount(() => {
     @submit="download"
   >
     <template #preview>
-      <div class="overlay-preview">
+      <div class="crop-preview overlay-preview">
         <div class="crop-toolbar" role="toolbar" aria-label="Watermark history">
           <button type="button" class="crop-tool" aria-label="Undo" title="Undo" :disabled="!history.canUndo.value" @click="undo">
             <SiteIcon name="undo" />
@@ -940,6 +940,7 @@ onBeforeUnmount(() => {
           @select="onOverlaySelect"
           @nudge="onNudge"
         />
+        <p v-if="previewBox && !repeated && !issue" class="soft crop-help">Drag the watermark to move it. Use a corner to resize it or the top handle to rotate it.</p>
       </div>
     </template>
     <template #queue-actions>

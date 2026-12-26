@@ -892,7 +892,7 @@ onBeforeUnmount(() => {
     @submit="download"
   >
     <template #preview>
-      <div class="combine-preview">
+      <div class="crop-preview combine-preview">
         <div class="crop-toolbar" role="toolbar" aria-label="Combine history">
           <button type="button" class="crop-tool" aria-label="Undo" title="Undo" :disabled="!history.canUndo.value" @click="undo">
             <SiteIcon name="undo" />
@@ -927,6 +927,7 @@ onBeforeUnmount(() => {
           @pointercancel="finishPointer($event, false)"
           @keydown="onCanvasKey"
         />
+        <p class="soft crop-help">{{ interaction === 'arrange' ? 'Select a photo, or drag one photo onto another to swap them.' : 'Drag a selected photo to reposition it.' }}</p>
       </div>
     </template>
     <template #queue-actions>
