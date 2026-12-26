@@ -1,5 +1,7 @@
 import { test, expect, type Page } from './ready'
 import { pngBytes } from '../unit/fixtures'
+import { readFile } from 'node:fs/promises'
+import { unzipSync } from 'fflate'
 
 async function solid(page: Page, type: 'image/png' | 'image/jpeg' | 'image/webp', width = 40, height = 20) {
   const bytes = await page.evaluate(async ({ type, width, height }) => {
@@ -21,7 +23,7 @@ async function downloadFile(page: Page) {
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   const file = await download
-  const buffer = await (await import('node:fs/promises')).readFile(await file.path())
+  const buffer = await readFile(await file.path())
   return { name: file.suggestedFilename(), buffer }
 }
 
@@ -106,10 +108,26 @@ test('mixed batch reports a corrupt file and reset clears the editor', async ({ 
   ])
   await expect(page.locator('.item')).toHaveCount(3)
   await page.getByLabel('Convert to').selectOption('png')
-  await downloadFile(page)
+  const archive = await downloadFile(page)
+  expect(archive.name).toBe('pixprepkit-converted.zip')
+  const entries = unzipSync(new Uint8Array(archive.buffer))
+  expect(Object.keys(entries).sort()).toEqual(['one-pixprep.png', 'two-pixprep.png'])
   await expect(page.locator('#status')).toContainText('failed')
   await page.getByRole('button', { name: 'Start over' }).click()
   await expect(page.locator('#preview')).toHaveCount(0)
+})
+
+test('duplicate convert names stay unique inside one ZIP', async ({ page }) => {
+  await page.goto('/convert-image')
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'image.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(10, 10)) },
+    { name: 'image.jpg', mimeType: 'image/jpeg', buffer: await solid(page, 'image/jpeg', 11, 10) },
+  ])
+  await page.getByLabel('Convert to').selectOption('png')
+  const archive = await downloadFile(page)
+  expect(archive.name).toBe('pixprepkit-converted.zip')
+  const names = Object.keys(unzipSync(new Uint8Array(archive.buffer))).sort()
+  expect(names).toEqual(['image-pixprep-2.png', 'image-pixprep.png'])
 })
 
 test('convert direct visit, keyboard, phone and image-first entry', async ({ page }) => {

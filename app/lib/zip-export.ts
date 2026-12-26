@@ -1,5 +1,5 @@
-/** Lazy ZIP export for already-compressed image bytes. Store mode avoids recompression. */
-import { uniqueDownloadName } from './compress'
+/** Lazy ZIP export for already-encoded image bytes. Store mode avoids recompression. */
+import { uniqueDownloadName } from './download-names'
 
 export const COMPRESSED_ZIP_NAME = 'pixprepkit-compressed.zip'
 

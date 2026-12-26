@@ -25,6 +25,7 @@ Keep all eight URLs usable. Do not scaffold a second app. Migrate a single edito
 - Place pure logic under app/lib and write unit tests without DOM where possible. The supplied helpers are tested building blocks, not yet connected to the preview UI. Only add new helper boundaries when needed.
 - One job at a time per editor. A job runs validate → bounded decode → transform → encode → validate output → publish. Preserve originals, reject invalid dimensions before allocation and clear all transient resources. Error messages should tell the user how to retry. Never silently flatten animation, drop a failed PDF page or downsize an export.
 - Import PDF/ZIP encoders only in their consumers. Require a maintained package, a version pin, clear license, local execution, output tests and lockfile review. The small demo PDF writer covers a single layout and does not satisfy Phase 1.5.
+- Tools that can emit several independent images download one file directly and several eligible files as one stored ZIP through `app/lib/batch-download.ts` and `app/composables/useBatchDownload.ts`. Compress, resize, convert and watermark decide which outputs are eligible. Image to PDF and Combine Images still download one combined file.
 - Automation may run local commands and update files. Keep development servers bound to loopback. Never serve raw private files. No production services, accounts, real analytics or ads in local tests.
 
 ## Provided math

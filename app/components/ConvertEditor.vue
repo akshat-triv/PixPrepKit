@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { ARCHIVE_NAMES } from '~/lib/batch-download'
 import {
   canvas2d,
   decodeImage,
   detectEncoderSupport,
-  downloadBlob,
   encodeRaster,
   formatBytes,
   ImageError,
@@ -26,6 +26,7 @@ const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
 const { items, replace, clear: clearQueue } = useImageQueue(20)
+const { downloadBusy, downloadError, cancelArchive, downloadOutputs } = useBatchDownload()
 const preview = ref<HTMLCanvasElement>()
 const format = ref<StillFormat>('png')
 const quality = ref(90)
@@ -35,7 +36,14 @@ const support = ref({ jpeg: true, png: true, webp: true })
 const hasAlpha = ref(false)
 const selectedId = ref('')
 const results = ref<ResultRow[]>([])
+const stale = ref(false)
 const loaded = computed(() => items.value.length > 0 && state.value !== 'idle')
+const downloadable = computed(() => results.value.filter((row) => row.blob && row.format && !row.error && !stale.value))
+const primaryLabel = computed(() => {
+  if (downloadBusy.value) return 'Preparing download…'
+  if (downloadable.value.length > 1) return 'Download all (' + downloadable.value.length + ')'
+  return 'Download'
+})
 const current = computed(() => items.value.find((item) => item.id === selectedId.value) || items.value[0])
 const summary = computed(() => {
   const item = current.value
@@ -70,6 +78,7 @@ async function load(files: File[]) {
   const id = job.start()
   selected()
   results.value = []
+  stale.value = false
   try {
     await replace(files, job.signal)
     if (!stillCurrent(id)) return
@@ -101,15 +110,41 @@ async function sample() {
 }
 
 function reset() {
+  cancelArchive()
   clearQueue()
   results.value = []
+  stale.value = false
   selectedId.value = ''
   keepOriginal.value = false
+  downloadError.value = ''
   clear()
 }
 
+function outputName(row: ResultRow) {
+  return safeDownloadName(row.name, '-pixprep', row.format || format.value)
+}
+
+async function exportRows(rows: ResultRow[]) {
+  const outputs = rows
+    .filter((row) => row.blob && row.format)
+    .map((row) => ({ blob: row.blob!, name: outputName(row) }))
+  if (!outputs.length) return
+  if (outputs.length > 1) message.value = 'Preparing download…'
+  const result = await downloadOutputs(outputs, ARCHIVE_NAMES.converted)
+  if (!result) return
+  message.value = result.count + (result.count === 1 ? ' file' : ' files') + ' downloaded'
+}
+
 async function download() {
-  if (!items.value.length) return
+  if (!items.value.length || downloadBusy.value) return
+  if (downloadable.value.length && !stale.value) {
+    try {
+      await exportRows(downloadable.value)
+    } catch {
+      message.value = downloadError.value || 'Could not prepare the download. Try again.'
+    }
+    return
+  }
   if (!support.value[format.value]) {
     message.value = 'This browser cannot export that format. Choose another.'
     return
@@ -175,10 +210,13 @@ async function download() {
     }
     if (!stillCurrent(id)) return
     results.value = rows
+    stale.value = false
     const ok = rows.filter((row) => row.blob && row.format)
-    for (const row of ok) downloadBlob(row.blob!, safeDownloadName(row.name, '-pixprep', row.format!))
     if (!ok.length) throw new ImageError(rows[0]?.error || 'Could not convert these images.')
-    message.value = ok.length + ' converted' + (rows.length - ok.length ? ' · ' + (rows.length - ok.length) + ' failed' : '')
+    const summary = ok.length + ' converted' + (rows.length - ok.length ? ' · ' + (rows.length - ok.length) + ' failed' : '')
+    message.value = summary
+    await exportRows(ok)
+    if (rows.length - ok.length) message.value = summary
   })
 }
 
@@ -189,11 +227,22 @@ watch(() => props.incoming, (files) => {
   }
 }, { immediate: true })
 
+watch([format, quality, background, keepOriginal], () => {
+  if (!results.value.length) return
+  results.value = []
+  stale.value = true
+  cancelArchive()
+  message.value = 'Settings changed. Convert again to update the result.'
+})
+
 onMounted(async () => {
   support.value = await detectEncoderSupport()
   if (!support.value[format.value]) format.value = support.value.png ? 'png' : 'jpeg'
 })
-onBeforeUnmount(reset)
+onBeforeUnmount(() => {
+  cancelArchive()
+  reset()
+})
 </script>
 <template>
   <EditorChrome
@@ -201,8 +250,9 @@ onBeforeUnmount(reset)
     :loaded="loaded"
     :summary="summary"
     :status="message"
-    :status-error="state === 'error'"
-    :busy="state === 'processing'"
+    :status-error="state === 'error' || Boolean(downloadError)"
+    :busy="state === 'processing' || downloadBusy"
+    :primary-label="primaryLabel"
     @sample="sample"
     @reset="reset"
     @submit="download"
@@ -219,8 +269,21 @@ onBeforeUnmount(reset)
       </div>
       <div v-for="row in results" :key="'r-' + row.id" class="result">
         <template v-if="row.error">{{ row.name }} · {{ row.error }}</template>
-        <template v-else>{{ row.name }} · {{ row.detail }}</template>
+        <template v-else>
+          {{ row.name }} · {{ row.detail }}
+          <div class="result-actions">
+            <button
+              type="button"
+              class="text-btn"
+              :aria-label="'Download ' + outputName(row)"
+              @click="downloadOutputs([{ blob: row.blob!, name: outputName(row) }], ARCHIVE_NAMES.converted)"
+            >
+              Download
+            </button>
+          </div>
+        </template>
       </div>
+      <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
     </template>
     <label>
       Convert to

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { alphaMask } from '~/lib/background-mask'
 import { overlayRect } from '~/lib/image-math'
+import { ARCHIVE_NAMES } from '~/lib/batch-download'
 import {
   canvas2d,
   decodeImage,
-  downloadBlob,
   encodeRaster,
   ImageError,
   publicMessage,
@@ -17,6 +17,7 @@ const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
 const { items, replace, clear: clearQueue } = useImageQueue(20)
+const { downloadBusy, downloadError, cancelArchive, downloadOutputs } = useBatchDownload()
 const preview = ref<HTMLCanvasElement>()
 const pad = ref<HTMLCanvasElement>()
 const tab = ref<'watermark' | 'sign'>('watermark')
@@ -39,7 +40,13 @@ const strokes = ref<{ x: number; y: number }[][]>([])
 const drawing = ref(false)
 const dragging = ref(false)
 const previewIndex = ref(0)
+const results = ref<{ id: string; name: string; blob: Blob; format: StillFormat }[]>([])
 const loaded = computed(() => items.value.length > 0 && state.value !== 'idle')
+const primaryLabel = computed(() => {
+  if (downloadBusy.value) return 'Preparing download…'
+  if (results.value.length > 1) return 'Download all (' + results.value.length + ')'
+  return 'Download'
+})
 const current = computed(() => items.value[previewIndex.value] || items.value[0])
 const summary = computed(() => (current.value?.width ? current.value.width + ' × ' + current.value.height + ' px' : ''))
 const presets = [
@@ -183,13 +190,21 @@ async function sample() {
 }
 
 function reset() {
+  cancelArchive()
   clearQueue()
   logo.value = undefined
   releaseCleaned()
   strokes.value = []
   typed.value = ''
   previewIndex.value = 0
+  results.value = []
+  downloadError.value = ''
   clear()
+}
+
+function outputName(name: string) {
+  const suffix = tab.value === 'sign' ? '-signed' : '-pixprep'
+  return safeDownloadName(name, suffix, format.value)
 }
 
 function point(event: PointerEvent) {
@@ -277,7 +292,21 @@ async function download() {
     message.value = 'Choose a signature image first.'
     return
   }
+  if (results.value.length && !downloadBusy.value && state.value === 'results') {
+    try {
+      if (results.value.length > 1) message.value = 'Preparing download…'
+      const exported = await downloadOutputs(
+        results.value.map((row) => ({ blob: row.blob, name: outputName(row.name) })),
+        ARCHIVE_NAMES.watermarked,
+      )
+      if (exported) message.value = exported.count + (exported.count === 1 ? ' file' : ' files') + ' downloaded'
+    } catch {
+      message.value = downloadError.value || 'Could not prepare the download. Try again.'
+    }
+    return
+  }
   await run(async ({ id, signal }) => {
+    const rows: { id: string; name: string; blob: Blob; format: StillFormat }[] = []
     for (const item of items.value) {
       if (item.error) continue
       if (!stillCurrent(id)) return
@@ -285,11 +314,19 @@ async function download() {
       await paint(canvas, item.file, true)
       const blob = await encodeRaster(canvas, format.value, 0.92)
       canvas.width = 0
-      const suffix = tab.value === 'sign' ? '-signed' : '-pixprep'
-      downloadBlob(blob, safeDownloadName(item.file.name, suffix, format.value))
+      rows.push({ id: item.id, name: item.file.name, blob, format: format.value })
       signal.throwIfAborted()
     }
-    message.value = items.value.length + ' ready · ' + format.value.toUpperCase()
+    if (!stillCurrent(id)) return
+    results.value = rows
+    if (!rows.length) throw new ImageError('Could not prepare these images.')
+    if (rows.length > 1) message.value = 'Preparing download…'
+    const exported = await downloadOutputs(
+      rows.map((row) => ({ blob: row.blob, name: outputName(row.name) })),
+      ARCHIVE_NAMES.watermarked,
+    )
+    if (!exported) return
+    message.value = rows.length + ' ready · ' + format.value.toUpperCase()
   })
 }
 
@@ -307,6 +344,7 @@ watch(
   [tab, markMode, signMode, caption, typed, ink, opacity, scale, margin, thickness, cleanup, paperTol, previewIndex, () => anchor.x, () => anchor.y, format],
   () => {
     releaseCleaned()
+    results.value = []
     if (loaded.value) void refresh()
     if (signMode.value === 'draw') void nextTick(redrawPad)
   },
@@ -323,8 +361,9 @@ onBeforeUnmount(reset)
     :loaded="loaded"
     :summary="summary"
     :status="message"
-    :status-error="state === 'error'"
-    :busy="state === 'processing'"
+    :status-error="state === 'error' || Boolean(downloadError)"
+    :busy="state === 'processing' || downloadBusy"
+    :primary-label="primaryLabel"
     @sample="sample"
     @reset="reset"
     @submit="download"
@@ -357,6 +396,19 @@ onBeforeUnmount(reset)
       >
         Preview image {{ index + 1 }}
       </button>
+      <div v-for="row in results" :key="row.id" class="result">
+        <div class="result-actions">
+          <button
+            type="button"
+            class="text-btn"
+            :aria-label="'Download ' + outputName(row.name)"
+            @click="downloadOutputs([{ blob: row.blob, name: outputName(row.name) }], ARCHIVE_NAMES.watermarked)"
+          >
+            Download
+          </button>
+        </div>
+      </div>
+      <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
     </template>
     <div class="field-row">
       <button type="button" class="secondary" :aria-pressed="tab === 'watermark'" @click="tab = 'watermark'">Watermark</button>

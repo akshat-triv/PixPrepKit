@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { ARCHIVE_NAMES } from '~/lib/batch-download'
 import {
   defaultFormat,
   parseTargetBytes,
   PNG_STRENGTH_COLORS,
   sizeChangeLabel,
   TARGET_PRESETS,
-  uniqueDownloadName,
   type CompressMode,
   type PngMode,
   type PngStrength,
@@ -50,6 +50,7 @@ const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
 const { items, replace, clear: clearQueue } = useImageQueue(20)
+const { downloadBusy, downloadError, cancelArchive, downloadOutputs } = useBatchDownload()
 const preview = ref<HTMLCanvasElement>()
 const mode = ref<CompressMode>('quality')
 const formatChoice = ref<'keep' | StillFormat>('keep')
@@ -73,10 +74,7 @@ const itemFormats = ref<Record<string, StillFormat>>({})
 const itemAlpha = ref<Record<string, boolean | undefined>>({})
 const skipped = ref<SkippedFile[]>([])
 const skipNotice = ref('')
-const downloadBusy = ref(false)
-const downloadError = ref('')
 const resetting = ref(false)
-let zipAbort: AbortController | undefined
 const loaded = computed(() => items.value.length > 0 && state.value !== 'idle')
 const current = computed(() => items.value.find((item) => item.id === selectedId.value) || items.value[0])
 const validItems = computed(() => items.value.filter((item) => !item.error))
@@ -371,12 +369,6 @@ function restoreDefaults() {
   selectedId.value = ''
 }
 
-function cancelArchive() {
-  zipAbort?.abort()
-  zipAbort = undefined
-  downloadBusy.value = false
-}
-
 function resetWorkspace(restoreSettings = true) {
   resetting.value = true
   cancelArchive()
@@ -469,47 +461,20 @@ async function compressAll() {
   })
 }
 
-async function downloadZip(rows: ResultRow[]) {
-  cancelArchive()
-  zipAbort = new AbortController()
-  const signal = zipAbort.signal
-  downloadBusy.value = true
-  downloadError.value = ''
-  message.value = 'Preparing download…'
+async function downloadRows(rows: ResultRow[]) {
+  const outputs = rows
+    .filter((row) => row.blob && row.format)
+    .map((row) => ({ blob: row.blob!, name: outputName(row) }))
+  if (!outputs.length) return
+  if (outputs.length > 1) message.value = 'Preparing download…'
   try {
-    const { buildStoredZip, COMPRESSED_ZIP_NAME } = await import('~/lib/zip-export')
-    const used = new Set<string>()
-    const entries = []
-    for (const row of rows) {
-      signal.throwIfAborted()
-      if (!row.blob || !row.format) continue
-      const name = uniqueDownloadName(outputName(row), used)
-      entries.push({ name, bytes: new Uint8Array(await row.blob.arrayBuffer()) })
-    }
-    if (!entries.length) throw new Error('empty')
-    const zipped = await buildStoredZip(entries, signal)
-    signal.throwIfAborted()
-    downloadBlob(new Blob([zipped], { type: 'application/zip' }), COMPRESSED_ZIP_NAME)
-    message.value = entries.length + (entries.length === 1 ? ' file' : ' files') + ' downloaded'
-  } catch (error) {
-    if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return
+    const result = await downloadOutputs(outputs, ARCHIVE_NAMES.compressed)
+    if (!result) return
+    if (result.archive) message.value = result.count + ' files downloaded'
+  } catch {
     downloadError.value = 'Could not prepare the ZIP download. Try again.'
     message.value = downloadError.value
-  } finally {
-    if (zipAbort?.signal === signal) {
-      downloadBusy.value = false
-      zipAbort = undefined
-    }
   }
-}
-
-function downloadRows(rows: ResultRow[]) {
-  if (rows.length === 1) {
-    const row = rows[0]!
-    if (row.blob && row.format) downloadBlob(row.blob, outputName(row))
-    return
-  }
-  void downloadZip(rows)
 }
 
 function saveRow(row: ResultRow, original = false) {
@@ -528,7 +493,7 @@ function submit() {
   }
   const rows = primaryRows.value
   if (!rows.length) return
-  downloadRows(rows)
+  void downloadRows(rows)
 }
 
 function cancelRun() {

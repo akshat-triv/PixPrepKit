@@ -22,6 +22,7 @@
 - Custom checkboxes, radios and range sliders now use the theme button colors. Checked marks follow `--btn`, and the checkbox tick follows `--btn-text`. `npm run verify` on 26 December 2026: 47 unit tests and 60 Chromium tests passed.
 - Compress Image now runs a local PNG worker. Lossless mode optimizes original PNG bytes with oxipng and keeps the original when 16-bit samples, ICC data or decoded pixels would change. Smart mode tries lossless first, then UPNG palettes of 256, 128 and 64 colours. Target search uses decimal bytes, keeps the original when it already fits, reports growth instead of negative savings, and resizes only when asked, down to a 128 px longest-side guard. The editor uses Compress, then Download, and does not auto-download a missed target. `npm run verify` on 26 December 2026: 53 unit tests and 73 Chromium tests passed.
 - Compress Image round 2 downloads one file directly and several eligible files as `pixprepkit-compressed.zip` using the already pinned `fflate` 0.8.4 in store mode. Mixed batches keep valid images and list skipped files. Result cards keep each filename with its sizes, format, dimensions and actions. Byte labels use decimal KB/MB and fall back to bytes when rounding would hide a difference. Start over restores compressor defaults without changing theme. JPEG background appears only when a non-JPEG source will be flattened. `npm run verify` on 26 December 2026: 55 unit tests and 84 Chromium tests passed.
+- Resize Image now keeps the editor mounted while Width or Height is cleared, rejects invalid pixel and percentage values without clamping, applies one enlargement policy, uses Fit within dimensions or Stretch to exact size for batches, and downloads several results as `pixprepkit-resized.zip`. Convert Image and Sign & Watermark use the same shared ZIP helper with `pixprepkit-converted.zip` and `pixprepkit-watermarked.zip`. Image to PDF, Combine Images, Crop Image and Remove Background still download a single file. `npm run verify` on 26 December 2026: 61 unit tests and 92 Chromium tests passed.
 
 ## What remains incomplete
 
@@ -33,7 +34,8 @@
 - This agent environment’s local DNS resolver still cached the old Spaceship nameservers after public resolvers had switched to Cloudflare.
 - GitHub Pages terms restrict use as free hosting for an online business. The owner chose Pages for the first deploy and may later move to Cloudflare Workers Static Assets.
 - OpenCV.js guided background removal was omitted. Color matching, seed selection and manual brushes shipped instead.
-- Live Firefox/WebKit smoke tests were not completed. Browser QA used Chromium. ZIP batch download is implemented locally and covered by Chromium tests.
+- Live Firefox/WebKit smoke tests were not completed. Browser QA used Chromium. ZIP batch download is implemented locally and covered by Chromium tests for compress, resize, convert and watermark.
+- Common social, HD, Full HD, 4K and Open Graph resize presets were not added. That needs a separate product decision on fit, stretch, padding and cropping.
 - The original 1.50 MB article-cover PNG from the compressor brief was not in the repository. Cover measurements used a synthetic 1672 × 941 true-colour fixture.
 - Keyword volume, difficulty and ranking data were not verified. See `docs/SEO-RESEARCH.md`.
 - The approved homepage footer is unchanged. Contact appears on the policy pages so the visual reference stays intact.
