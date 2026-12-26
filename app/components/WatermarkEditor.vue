@@ -916,24 +916,30 @@ onBeforeUnmount(() => {
     @submit="download"
   >
     <template #preview>
-      <OverlayWorkspace
-        ref="workspace"
-        :image="imageSize"
-        :box="previewBox"
-        :selected="overlaySelected"
-        :interactive="!repeated && !issue"
-        :repeated="repeated"
-        :margin="margin / 100"
-        :padding="previewPadding"
-        @change="onOverlayChange"
-        @commit="onOverlayCommit"
-        @cancel="onOverlayCancel"
-        @select="onOverlaySelect"
-        @nudge="onNudge"
-      />
-      <div class="overlay-toolbar preview-toggle">
-        <button type="button" class="text-btn" :disabled="!history.canUndo.value" @click="undo">Undo</button>
-        <button type="button" class="text-btn" :disabled="!history.canRedo.value" @click="redo">Redo</button>
+      <div class="overlay-preview">
+        <div class="crop-toolbar" role="toolbar" aria-label="Watermark history">
+          <button type="button" class="crop-tool" aria-label="Undo" title="Undo" :disabled="!history.canUndo.value" @click="undo">
+            <SiteIcon name="undo" />
+          </button>
+          <button type="button" class="crop-tool" aria-label="Redo" title="Redo" :disabled="!history.canRedo.value" @click="redo">
+            <SiteIcon name="redo" />
+          </button>
+        </div>
+        <OverlayWorkspace
+          ref="workspace"
+          :image="imageSize"
+          :box="previewBox"
+          :selected="overlaySelected"
+          :interactive="!repeated && !issue"
+          :repeated="repeated"
+          :margin="margin / 100"
+          :padding="previewPadding"
+          @change="onOverlayChange"
+          @commit="onOverlayCommit"
+          @cancel="onOverlayCancel"
+          @select="onOverlaySelect"
+          @nudge="onNudge"
+        />
       </div>
     </template>
     <template #queue-actions>

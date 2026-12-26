@@ -2765,10 +2765,16 @@ body.image-list-reordering .image-list-drag {
   min-height: clamp(300px, 48vh, 560px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 36px;
-  padding: 36px 24px 12px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
   overflow: visible;
+}
+.overlay-preview {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 32px;
 }
 .edit-layout:has(.overlay-frame) .controls,
 .overlay-settings,
