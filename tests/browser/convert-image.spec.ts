@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './ready'
-import { pngBytes } from '../unit/fixtures'
+import { pngBytes, pngHiddenRgbBytes } from '../unit/fixtures'
 import { readFile } from 'node:fs/promises'
 import { unzipSync } from 'fflate'
 
@@ -143,4 +143,345 @@ test('convert direct visit, keyboard, phone and image-first entry', async ({ pag
   await (await chooser).setFiles('public/assets/print-1.webp')
   await page.getByRole('dialog').getByText('Convert Image').click()
   await expect(page.locator('#preview')).toBeVisible()
+})
+
+async function openConvert(page: Page) {
+  await page.goto('/convert-image')
+  await expect(page.getByRole('button', { name: /Try .*sample/ })).toBeVisible()
+}
+
+function jpegWithOrientation(jpeg: Buffer, orientation: number) {
+  const exif = Buffer.alloc(32)
+  exif.write('Exif\0\0', 0, 'binary')
+  exif.write('II', 6, 'binary')
+  exif.writeUInt16LE(42, 8)
+  exif.writeUInt32LE(8, 10)
+  exif.writeUInt16LE(1, 14)
+  exif.writeUInt16LE(0x0112, 16)
+  exif.writeUInt16LE(3, 18)
+  exif.writeUInt32LE(1, 20)
+  exif.writeUInt16LE(orientation, 24)
+  const app = Buffer.alloc(4 + exif.length)
+  app[0] = 0xff
+  app[1] = 0xe1
+  app.writeUInt16BE(exif.length + 2, 2)
+  exif.copy(app, 4)
+  return Buffer.concat([jpeg.subarray(0, 2), app, jpeg.subarray(2)])
+}
+
+test('Start over restores convert defaults and clears previous results', async ({ page }) => {
+  await openConvert(page)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'photo.jpg',
+    mimeType: 'image/jpeg',
+    buffer: await solid(page, 'image/jpeg'),
+  })
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  await page.locator('input[name=quality]').fill('40')
+  await page.getByLabel('JPEG background').evaluate((el: HTMLInputElement) => {
+    el.value = '#ff0000'
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await page.getByLabel('Keep the original file when it is already the selected format').check()
+  await downloadFile(page)
+  await expect(page.getByText('Original kept')).toBeVisible()
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await expect(page.locator('#preview')).toHaveCount(0)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'photo.jpg',
+    mimeType: 'image/jpeg',
+    buffer: await solid(page, 'image/jpeg'),
+  })
+  await expect(page.getByLabel('Convert to')).toHaveValue('png')
+  await expect(page.locator('input[name=quality]')).toHaveCount(0)
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  await expect(page.locator('input[name=quality]')).toHaveValue('90')
+  await expect(page.getByLabel('JPEG background')).toHaveValue('#ffffff')
+  await expect(page.getByLabel('Keep the original file when it is already the selected format')).not.toBeChecked()
+  await expect(page.locator('.result')).toHaveCount(0)
+  await expect(page.locator('.error')).toHaveCount(0)
+})
+
+test('the same file and sample images work after Start over', async ({ page }) => {
+  await openConvert(page)
+  const photo = await solid(page, 'image/png')
+  await page.locator('input[type=file]').setInputFiles({ name: 'same.png', mimeType: 'image/png', buffer: photo })
+  await page.getByLabel('Convert to').selectOption('webp')
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'same.png', mimeType: 'image/png', buffer: photo })
+  await expect(page.locator('#preview')).toBeVisible()
+  await expect(page.getByLabel('Convert to')).toHaveValue('png')
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.getByRole('button', { name: /Try .*sample/ }).click()
+  await expect(page.locator('#preview')).toBeVisible()
+  await expect(page.getByLabel('Convert to')).toHaveValue('png')
+})
+
+test('switching previews keeps conversion settings', async ({ page }) => {
+  await openConvert(page)
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'one.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(12, 10)) },
+    { name: 'two.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(14, 10)) },
+  ])
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  await page.locator('input[name=quality]').fill('55')
+  await page.getByRole('button', { name: 'Preview two.png' }).click()
+  await expect(page.getByLabel('Convert to')).toHaveValue('jpeg')
+  await expect(page.locator('input[name=quality]')).toHaveValue('55')
+})
+
+test('conversion controls follow keep-original batch scenarios', async ({ page }) => {
+  await openConvert(page)
+  const jpeg = await solid(page, 'image/jpeg')
+  const png = Buffer.from(pngBytes(16, 12))
+  const webp = await solid(page, 'image/webp')
+  const quality = page.locator('input[name=quality]')
+  const keep = page.getByLabel('Keep the original file when it is already the selected format')
+
+  await page.locator('input[type=file]').setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: jpeg })
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  await keep.check()
+  await expect(quality).toBeDisabled()
+  await expect(page.getByLabel('JPEG background')).toBeDisabled()
+  await expect(page.getByText("Original files will be kept unchanged. Quality settings won't apply.")).toBeVisible()
+  await keep.uncheck()
+  await expect(quality).toBeEnabled()
+  await expect(page.getByLabel('JPEG background')).toBeEnabled()
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: png })
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  await keep.check()
+  await expect(quality).toBeEnabled()
+  await expect(page.getByLabel('JPEG background')).toBeEnabled()
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'photo.webp', mimeType: 'image/webp', buffer: webp })
+  await page.getByLabel('Convert to').selectOption('webp')
+  await keep.check()
+  await expect(quality).toBeDisabled()
+  await keep.uncheck()
+  await expect(quality).toBeEnabled()
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'one.jpg', mimeType: 'image/jpeg', buffer: jpeg },
+    { name: 'two.png', mimeType: 'image/png', buffer: png },
+  ])
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  await keep.check()
+  await expect(quality).toBeEnabled()
+  await expect(page.getByText('Images already in the selected format will be kept unchanged. Conversion settings apply to the remaining images.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'one.jpg', mimeType: 'image/jpeg', buffer: jpeg },
+    { name: 'two.jpg', mimeType: 'image/jpeg', buffer: jpeg },
+  ])
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  await keep.check()
+  await expect(quality).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'one.jpg', mimeType: 'image/jpeg', buffer: jpeg },
+    { name: 'two.webp', mimeType: 'image/webp', buffer: webp },
+  ])
+  await page.getByLabel('Convert to').selectOption('webp')
+  await keep.check()
+  await expect(quality).toBeEnabled()
+
+  await page.getByLabel('Convert to').selectOption('png')
+  await expect(quality).toHaveCount(0)
+  await keep.uncheck()
+  await expect(quality).toHaveCount(0)
+})
+
+test('invalid files do not affect conversion control availability', async ({ page }) => {
+  await openConvert(page)
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: await solid(page, 'image/jpeg') },
+    { name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(12, 10, { truncate: true })) },
+  ])
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  await page.getByLabel('Keep the original file when it is already the selected format').check()
+  await expect(page.locator('input[name=quality]')).toBeDisabled()
+  await expect(page.getByText('This image appears to be damaged or unreadable.')).toBeVisible()
+})
+
+test('specific validation messages stay visible and removable', async ({ page }) => {
+  await openConvert(page)
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'empty.png', mimeType: 'image/png', buffer: Buffer.alloc(0) },
+    { name: 'anim.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(8, 8, { animated: true })) },
+    { name: 'notes.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a-not-supported') },
+    { name: 'ok.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(10, 10)) },
+  ])
+  await expect(page.getByText('This file is empty. Please select another image.')).toHaveCount(1)
+  await expect(page.getByText("Animated images aren't supported. Please select a still image.")).toHaveCount(1)
+  await expect(page.getByText('Only JPG, PNG and WebP images are supported.')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Remove empty.png' })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove empty.png' }).click()
+  await expect(page.getByText('This file is empty. Please select another image.')).toHaveCount(0)
+  await expect(page.locator('.item')).toHaveCount(3)
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'bad.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBytes(12, 10, { truncate: true })),
+  })
+  await expect(page.getByText('This image appears to be damaged or unreadable.')).toBeVisible()
+  await expect(page.locator('#preview')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeDisabled()
+})
+
+test('removing images updates the batch, preview and ZIP contents', async ({ page }) => {
+  await openConvert(page)
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'one.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(12, 10)) },
+    { name: 'two.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(14, 11)) },
+    { name: 'three.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(16, 12)) },
+    { name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(12, 10, { truncate: true })) },
+  ])
+  await page.getByRole('button', { name: 'Preview two.png' }).click()
+  await page.getByRole('button', { name: 'Remove two.png' }).click()
+  await expect(page.locator('.item')).toHaveCount(3)
+  await expect(page.locator('.item.selected')).toContainText('three.png')
+  await page.getByRole('button', { name: 'Remove one.png' }).click()
+  await page.getByRole('button', { name: 'Remove bad.png' }).click()
+  await expect(page.locator('.item')).toHaveCount(1)
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  const first = await downloadFile(page)
+  expect(first.name.endsWith('.jpg')).toBe(true)
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'one.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(12, 10)) },
+    { name: 'two.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(14, 11)) },
+    { name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(12, 10, { truncate: true })) },
+  ])
+  await page.getByLabel('Convert to').selectOption('png')
+  const archive = await downloadFile(page)
+  expect(Object.keys(unzipSync(new Uint8Array(archive.buffer))).sort()).toEqual(['one-pixprep.png', 'two-pixprep.png'])
+  await page.getByRole('button', { name: 'Remove one.png' }).click()
+  await expect(page.getByRole('button', { name: 'Download two-pixprep.png' })).toHaveCount(0)
+  await expect(page.locator('form.controls button.primary')).toHaveText('Download')
+  const remaining = await downloadFile(page)
+  expect(remaining.name).toBe('two-pixprep.png')
+
+  await page.getByRole('button', { name: 'Remove two.png' }).click()
+  await expect(page.locator('.item')).toHaveCount(1)
+  await expect(page.getByText('This image appears to be damaged or unreadable.')).toBeVisible()
+  await expect(page.locator('#preview')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Remove bad.png' }).click()
+  await expect(page.getByRole('button', { name: /Open image/ })).toBeVisible()
+  await expect(page.getByLabel('Convert to')).toHaveCount(0)
+})
+
+test('duplicate individual downloads keep unique accessible names', async ({ page }) => {
+  await openConvert(page)
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(10, 10)) },
+    { name: 'logo.jpg', mimeType: 'image/jpeg', buffer: await solid(page, 'image/jpeg', 11, 10) },
+    { name: 'logo.webp', mimeType: 'image/webp', buffer: await solid(page, 'image/webp', 12, 10) },
+  ])
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  const archive = await downloadFile(page)
+  expect(Object.keys(unzipSync(new Uint8Array(archive.buffer))).sort()).toEqual([
+    'logo-pixprep-2.jpg',
+    'logo-pixprep-3.jpg',
+    'logo-pixprep.jpg',
+  ])
+  await expect(page.getByRole('button', { name: 'Download logo-pixprep.jpg' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download logo-pixprep-2.jpg' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download logo-pixprep-3.jpg' })).toBeVisible()
+  const one = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download logo-pixprep-2.jpg' }).click()
+  expect((await one).suggestedFilename()).toBe('logo-pixprep-2.jpg')
+  await page.getByLabel('Convert to').selectOption('png')
+  await expect(page.getByRole('button', { name: 'Download logo-pixprep-2.jpg' })).toHaveCount(0)
+})
+
+test('conversion keeps original bytes, orientation, alpha and stale-result protection', async ({ page }) => {
+  await openConvert(page)
+  const original = await solid(page, 'image/png', 24, 16)
+  await page.locator('input[type=file]').setInputFiles({ name: 'same.png', mimeType: 'image/png', buffer: original })
+  await page.getByLabel('Keep the original file when it is already the selected format').check()
+  const kept = await downloadFile(page)
+  expect(kept.buffer.equals(original)).toBe(true)
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  const oriented = jpegWithOrientation(await solid(page, 'image/jpeg', 40, 20), 6)
+  await page.locator('input[type=file]').setInputFiles({ name: 'phone.jpg', mimeType: 'image/jpeg', buffer: oriented })
+  await page.getByLabel('Convert to').selectOption('png')
+  const png = await downloadFile(page)
+  const size = await page.evaluate(async (bytes) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: 'image/png' }))
+    return { w: bitmap.width, h: bitmap.height }
+  }, [...png.buffer])
+  expect(size).toEqual({ w: 20, h: 40 })
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'alpha.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngBytes(16, 12, { alpha: true })),
+  })
+  const keptAlpha = await downloadFile(page)
+  const alpha = await page.evaluate(async (bytes) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: 'image/png' }))
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(bitmap, 0, 0)
+    return [...ctx.getImageData(0, 6, 1, 1).data]
+  }, [...keptAlpha.buffer])
+  expect(alpha[3]).toBe(0)
+
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'semi.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pngHiddenRgbBytes()),
+  })
+  const semi = await downloadFile(page)
+  const semiAlpha = await page.evaluate(async (bytes) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: 'image/png' }))
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(bitmap, 0, 0)
+    return [...ctx.getImageData(1, 0, 1, 1).data]
+  }, [...semi.buffer])
+  expect(semiAlpha[3]).toBe(128)
+
+  await page.getByLabel('Convert to').selectOption('jpeg')
+  await page.locator('input[name=quality]').fill('90')
+  const high = await downloadFile(page)
+  await page.locator('input[name=quality]').fill('40')
+  await expect(page.getByText('Settings changed. Convert again to update the result.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Download alpha-pixprep/ })).toHaveCount(0)
+  const low = await downloadFile(page)
+  expect(high.buffer.equals(low.buffer)).toBe(false)
+})
+
+test('convert layout stays usable at representative widths', async ({ page }) => {
+  const longName = 'very-long-travel-photo-from-the-alps-and-a-festival-weekend-in-the-mountains.png'
+  for (const width of [320, 375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await openConvert(page)
+    await page.locator('input[type=file]').setInputFiles([
+      { name: longName, mimeType: 'image/png', buffer: Buffer.from(pngBytes(18, 12)) },
+      { name: 'pair.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(10, 10)) },
+    ])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await expect(page.getByRole('button', { name: 'Preview ' + longName })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Remove ' + longName })).toBeVisible()
+    await page.getByRole('button', { name: 'Remove ' + longName }).focus()
+    await expect(page.getByRole('button', { name: 'Remove ' + longName })).toBeFocused()
+  }
 })
