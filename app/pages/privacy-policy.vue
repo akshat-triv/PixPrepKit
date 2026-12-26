@@ -86,8 +86,9 @@ function setAnalytics(off: boolean) {
       <li>PDF files created from your images</li>
     </ul>
     <p>Your original files on your device are not modified. Processed copies are downloaded only when you choose to save them. Temporary editing data, such as previews and in-memory copies, is used while a tool is open. If you leave the page, start over or refresh, unsaved work may be lost. PixPrepKit cannot recover files it never receives.</p>
+    <p>Automatic background removal uses an AI model that runs in your browser. When you first use it, your browser downloads the model and the runtime files it needs from this website. Your image is not uploaded to PixPrepKit or to an external AI service.</p>
     <p>Image processing does not require an account. PixPrepKit does not use the images you process to train artificial-intelligence models.</p>
-    <p>Opening the website still involves ordinary network requests so that pages, fonts, icons and sample images can be delivered. Those requests are separate from the contents of the files you edit.</p>
+    <p>Opening the website still involves ordinary network requests so that pages, fonts, icons, sample images and tool files can be delivered. Those requests are separate from the contents of the files you edit.</p>
     <p>When a tool re-encodes an image, camera details and other metadata such as EXIF information may be altered or removed. In some cases, such as keeping an original file that already meets a chosen setting, metadata may remain. Keep your originals if that information matters to you. We do not promise that every export is free of metadata.</p>
 
     <h2 id="information">4. Information we process</h2>
@@ -145,6 +146,7 @@ function setAnalytics(off: boolean) {
     </div>
     <p>These values generally remain until you clear site data for pixprepkit.com, or until you allow analytics again, which removes the stored opt-out. Clearing site data may reset your appearance, layout and analytics choices. The tools still work if storage is unavailable, although preferences may not be remembered.</p>
     <p>Umami’s standard analytics tracker does not rely on traditional tracking cookies. PixPrepKit itself does not set advertising cookies. Cloudflare may set cookies needed for security or abuse prevention, depending on the request.</p>
+    <p>Your browser may also cache website files, including the AI model and runtime used for automatic background removal, so they do not have to be downloaded each time. These files do not contain your images. You can remove them by clearing cached files in your browser settings.</p>
     <p>You can clear cookies and local storage in your browser settings. PixPrepKit has no accounts, so this mainly resets the preferences listed above.</p>
 
     <h2 id="analytics">7. Analytics and your choices</h2>

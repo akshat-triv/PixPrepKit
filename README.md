@@ -1,6 +1,6 @@
 # PixPrepKit
 
-Image tools, made simple. Compress, resize, convert, crop, combine, sign, watermark, and remove solid backgrounds in the browser. Files stay on your device.
+Image tools, made simple. Compress, resize, convert, crop, combine, sign, watermark, and remove backgrounds in the browser. Files stay on your device.
 
 **Website:** [https://pixprepkit.com](https://pixprepkit.com) (live on GitHub Pages, with Cloudflare DNS)
 
@@ -17,7 +17,7 @@ PixPrepKit is a static Nuxt 4 site with eight image tools, a homepage, and priva
 | Image to PDF | `/image-to-pdf` | Save one or more photos as a PDF. |
 | Combine Images | `/combine-images` | Join photos in a row, stack, grid or collage. |
 | Sign & Watermark | `/watermark-image` | Add a visual signature, logo, or text overlay. |
-| Remove Background | `/remove-background` | Make a matching solid background transparent, with brush correction. |
+| Remove Background | `/remove-background` | Remove a background with on-device AI or by colour, refine it with brushes, then keep it transparent or replace it. |
 
 Supported input is still JPEG, PNG, and WebP, up to 25 MB per file. Animated images are rejected. Batch tools accept up to 20 files.
 

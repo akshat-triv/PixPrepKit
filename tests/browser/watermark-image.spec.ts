@@ -386,6 +386,7 @@ test('overlay drag, Escape, keyboard, resize and rotation share one reversible p
   await expect(page.getByRole('radio', { name: 'Centre', exact: true })).toBeChecked()
   await page.getByRole('button', { name: 'Redo', exact: true }).click()
   await expect(page.getByText('Custom position')).toBeVisible()
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const corner = await center('.overlay-handle.se')
   await page.mouse.move(corner.x, corner.y)
   await page.mouse.down()

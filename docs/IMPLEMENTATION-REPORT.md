@@ -73,4 +73,4 @@ The editor includes a 3×3 selector, move/resize/rotation handles, keyboard nudg
 
 ## Limits that remain true
 
-Image tools can change quality, color, transparency and metadata. A 100 KB target is a maximum of 100,000 bytes and may be unmet. Background removal matches color; it does not recognize subjects. A placed signature is not a cryptographic or legally verified signature. Analytics is separate from image processing and still involves network requests to Umami Cloud on the canonical host.
+Image tools can change quality, color, transparency and metadata. A 100 KB target is a maximum of 100,000 bytes and may be unmet. Background removal uses an on-device AI model or manual color matching, and either can miss fine or low-contrast edges. A placed signature is not a cryptographic or legally verified signature. Analytics is separate from image processing and still involves network requests to Umami Cloud on the canonical host.

@@ -49,7 +49,7 @@ const contents = [
 
     <h2 id="ip">5. PixPrepKit intellectual property</h2>
     <p>The PixPrepKit name, logo, original website design, written content, original illustrations and original software are owned by the operator or used with permission. All rights in those materials are reserved, except where applicable law allows otherwise.</p>
-    <p>This website also uses third-party software and fonts. Those materials remain subject to their own licences. PixPrepKit does not claim ownership of Nuxt, Vue, pdf-lib, the DM Sans typeface, or other third-party components.</p>
+    <p>This website also uses third-party software and fonts. Those materials remain subject to their own licences. PixPrepKit does not claim ownership of Nuxt, Vue, pdf-lib, ONNX Runtime, the U²-NetP model, the DM Sans typeface, or other third-party components.</p>
     <p>The DM Sans fonts are used under the SIL Open Font License. A copy of that licence is published with the site files at <a href="/assets/OFL.txt">/assets/OFL.txt</a>.</p>
 
     <h2 id="prohibited">6. Prohibited activities</h2>
@@ -75,7 +75,9 @@ const contents = [
       <li>Compression can reduce quality. A target file size is a maximum to aim for and may not be met.</li>
       <li>Conversion, resizing, cropping and combining can change colour, sharpness, dimensions or transparency. JPEG export does not keep transparency unless a background fill is applied.</li>
       <li>Re-encoding may alter or remove metadata. In some cases an original file may be kept and metadata may remain.</li>
-      <li>Background removal matches colours. It does not recognise people, objects or subjects, and it works best on a reasonably even background.</li>
+      <li>Background removal uses AI-powered image segmentation in Auto mode and colour matching in Manual mode. Colour matching works best on a reasonably even background.</li>
+      <li>AI-generated masks may occasionally remove parts of the intended foreground or keep unwanted parts of the background. Results depend on image quality, how complex the subject is, and your browser and device.</li>
+      <li>Automatic background removal needs a compatible browser and enough device memory and processing power. AI model and runtime files may need to be downloaded before processing can start.</li>
       <li>PDF export places images onto pages. It is not a full document editor and does not preserve the original image files as separate attachments.</li>
       <li>Results depend on your browser, device memory and available processing power. Large files or batches may fail or be rejected.</li>
       <li>Processing can fail unexpectedly. Unsaved editing work may be lost if you leave or refresh a tool.</li>

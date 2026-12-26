@@ -1365,7 +1365,7 @@ onBeforeUnmount(() => {
         {{ aiRunning ? (aiStageLabel || 'Removing background…') : 'Remove background' }}
       </button>
       <p v-if="!aiModelReady && !aiRunning" class="soft">
-        First run downloads ~16 MB (4.4 MB U²-NetP model + WASM runtime) once and caches it in your browser. All processing stays on your device.
+        First run downloads about 16 MB (4.4 MB U²-NetP model + WASM runtime), which your browser may cache for later. All processing stays on your device.
       </p>
       <div v-if="aiError" class="bg-error-box" role="alert">
         <p>{{ aiError }}</p>

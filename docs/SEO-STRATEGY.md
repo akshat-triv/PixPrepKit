@@ -20,7 +20,7 @@ Focus on English global audience; when evaluating keywords, consider separate En
 | /image-to-pdf | image to PDF | JPG to PDF; PNG to PDF; combine photos into PDF; multiple images into one PDF |
 | /combine-images | combine images online | merge images horizontally; vertically; photo side by side |
 | /watermark-image | sign or watermark an image | add an authorized signature, text or logo |
-| /remove-background | remove a solid background | remove a white background, transparent PNG, color selection |
+| /remove-background | AI background remover | free background remover, remove image background online, transparent background, browser-based background removal |
 
 ## 2. Page-level content and metadata
 
@@ -36,7 +36,7 @@ Create one reusable metadata helper tied to actual route registry/config; do not
 | /image-to-pdf | Convert Images to PDF Online — PixPrepKit | Image to PDF |
 | /combine-images | Combine Images Side by Side or Vertically — PixPrepKit | Combine Images |
 | /watermark-image | Sign and Watermark Images Online — PixPrepKit | Sign & Watermark |
-| /remove-background | Remove Solid Image Backgrounds — PixPrepKit | Remove Background |
+| /remove-background | Free AI Background Remover Online — PixPrepKit | Remove Background |
 | /privacy-policy | Privacy Policy — PixPrepKit | Privacy Policy |
 | /terms-of-use | Terms of Use — PixPrepKit | Terms of Use |
 

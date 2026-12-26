@@ -200,9 +200,9 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'Should I convert before removing a background?',
         a: [
-          text('You can start with JPG, PNG or WebP. After you remove a solid background, save as PNG or WebP if you need transparency. '),
+          text('No, you can start with JPG, PNG or WebP. '),
           link('Remove Background', '/remove-background'),
-          text(' matches a chosen colour; it does not recognise people or objects.'),
+          text(' can separate the subject automatically with AI, or remove a plain background by colour in Manual mode. Save the result as PNG or WebP if you need transparency.'),
         ],
       },
     ],
@@ -458,12 +458,12 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         icon: 'spark',
         title: 'Automatic on-device AI',
-        body: 'Auto mode uses a lightweight U²-NetP model running locally via WebAssembly for portraits, products, animals and everyday objects. The first run downloads ~16 MB once and caches it in your browser.',
+        body: 'Auto mode uses a lightweight U²-NetP model running locally via WebAssembly for portraits, products, animals and everyday objects. The first run downloads about 16 MB of model and runtime files, which your browser may cache for later visits.',
       },
       {
         icon: 'contrast',
         title: 'Manual colour removal & brushes',
-        body: 'Switch to Manual mode to remove solid studio, paper or screenshot backdrops by colour without downloading the AI model. Refine any result with Erase and Restore brushes, edge feathering, zoom and undo.',
+        body: 'Switch to Manual mode to remove solid or uniform studio, paper or screenshot backdrops by colour without downloading the AI model. Refine any result with Erase and Restore brushes, edge feathering, zoom and undo.',
       },
       {
         icon: 'layers',
@@ -475,19 +475,19 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'How does automatic background removal work privately?',
         a: [
-          text('Auto mode runs the open-source U²-NetP segmentation model directly in your browser using WebAssembly. Your image never leaves your device. The first time you click Remove background, your browser downloads the ~4.4 MB model and ~12 MB WebAssembly runtime once and caches them locally.'),
+          text('Auto mode runs the open-source U²-NetP segmentation model directly in your browser using WebAssembly. Your image is not uploaded. The first time you click Remove background, your browser downloads the model (about 4.4 MB) and the WebAssembly runtime (about 12 MB). It may cache them, so later runs can often skip the download.'),
         ],
       },
       {
         q: 'When should I use Manual mode instead of Auto?',
         a: [
-          text('Manual mode is instant and does not download the AI model. It works best for plain studio backdrops, logos, product shots on white paper, or screenshots. You can also switch freely between Auto and Manual without losing your edits.'),
+          text('Manual mode matches a colour you choose and does not need the AI download. It works best for plain studio backdrops, logos, product shots on white paper, or screenshots. It is also the option to use if your browser cannot run the AI model. Switching modes keeps the current cut-out, but changing a manual colour setting can replace it. Use Undo to go back.'),
         ],
       },
       {
         q: 'How should I handle fine hair, shadows or complex backgrounds?',
         a: [
-          text('Automatic models and colour matching can both leave traces around wispy hair, glass, or soft shadows. Zoom in, use the Erase and Restore brushes to touch up details, and try the Refine edges controls (feather, smooth, expand/contract) for cleaner boundaries.'),
+          text('AI and colour matching can both miss details around fine hair, fur, glass or soft shadows. Busy backgrounds and subjects that blend into the background are also harder to separate. Zoom in, use the Erase and Restore brushes to touch up details, and try the Refine edges controls (feather, smooth, expand/contract) for cleaner boundaries.'),
         ],
       },
       {

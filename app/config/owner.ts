@@ -4,5 +4,5 @@ export const owner = {
   email: 'akshattriv.iit@gmail.com',
   location: 'India',
   siteUrl: 'https://pixprepkit.com',
-  policyUpdated: '25 December 2026',
+  policyUpdated: '27 December 2026',
 }

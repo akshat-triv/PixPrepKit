@@ -59,7 +59,7 @@
     "index": 7,
     "slug": "remove-background",
     "name": "Remove Background",
-    "description": "Erase a solid background.",
+    "description": "AI background removal.",
     "multiple": false,
     "maxFiles": 1
   }

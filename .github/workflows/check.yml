@@ -32,4 +32,4 @@ jobs:
           NUXT_PUBLIC_BRAND_NAME: 'PixPrepKit'
           NUXT_PUBLIC_OWNER_NAME: 'QA Fixture'
           NUXT_PUBLIC_CONTACT_EMAIL: 'qa@pixprepkit-ci.test'
-          NUXT_PUBLIC_POLICY_EFFECTIVE_DATE: '2026-12-25'
+          NUXT_PUBLIC_POLICY_EFFECTIVE_DATE: '2026-12-27'

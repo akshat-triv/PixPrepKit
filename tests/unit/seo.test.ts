@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { OG_IMAGE, pageKey, pages, publicPath } from '../../app/config/pages'
+import { toolInfo } from '../../app/config/tool-info'
 import { relatedTools, tools, type ToolSlug } from '../../app/config/tools'
 
 test('public paths keep a trailing slash except for home', () => {
@@ -35,6 +36,15 @@ test('every public page has unique title and description copy', () => {
       expect(copy.description.toLowerCase()).toMatch(/browser|device/)
     }
   }
+})
+
+test('background removal copy covers AI and manual modes', () => {
+  const copy = pages['/remove-background']!
+  expect(copy.title).toBe('Free AI Background Remover Online — PixPrepKit')
+  expect(copy.description).toMatch(/automatically with AI or manually by colour/)
+  expect(copy.appName).toBe('AI Background Remover — PixPrepKit')
+  expect(tools.find(tool => tool.slug === 'remove-background')?.description).toBe('AI background removal.')
+  expect(JSON.stringify([pages, tools, toolInfo])).not.toMatch(/remove (a )?solid (image )?background|not subject recognition|does not recogni[sz]e/i)
 })
 
 test('social image metadata stays on the local 1200 by 630 card', () => {
