@@ -1,8 +1,53 @@
 /** Crop transforms operate on oriented pixels, then rotation/flip, then the crop rectangle. */
 import { canvas2d } from './image-io'
 import { cropRect, size, type Size } from './image-math'
+import type { CropRotation } from './crop-geometry'
+
+export type { CropHandle, CropHit, CropRect, CropRotation, ImageSize, RatioPreset } from './crop-geometry'
+export {
+  applyNumericPosition,
+  applyNumericSize,
+  canSwapRatio,
+  clampRect,
+  constrainRectToRatio,
+  displayToImage,
+  DRAW_THRESHOLD_CSS,
+  flipRectHorizontal,
+  flipRectVertical,
+  fullImageRect,
+  hitTest,
+  HISTORY_LIMIT,
+  imageToDisplay,
+  largestRatioRect,
+  moveRect,
+  parseCustomRatio,
+  parsePixelField,
+  ratioLabel,
+  ratioValue,
+  rectFromDrag,
+  rectsEqual,
+  resizeFromHandle,
+  rotateRatioPreset,
+  rotateRectClockwise,
+  rotateRectCounterclockwise,
+  storedFlipAxis,
+  swapRatioPreset,
+  transformedImageSize,
+} from './crop-geometry'
 
 export type RatioName = 'free' | 'original' | '1:1' | '4:3' | '3:2' | '16:9' | '9:16' | '4:5'
+
+export const CROP_DEFAULTS = {
+  ratio: 'free' as const,
+  format: 'png' as const,
+  quality: 90,
+  background: '#ffffff',
+  rotation: 0 as CropRotation,
+  flipH: false,
+  flipV: false,
+  customWidth: '1',
+  customHeight: '1',
+}
 
 export const RATIOS: Record<Exclude<RatioName, 'free' | 'original'>, number> = {
   '1:1': 1,

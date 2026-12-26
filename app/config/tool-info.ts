@@ -224,7 +224,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         icon: 'ratio',
         title: 'Freeform or original',
-        body: 'Use freeform when you only need to remove extra space. Original keeps the current proportions while you move or resize the crop box. You can also type exact pixel values.',
+        body: 'Use freeform when you only need to remove extra space. Original keeps the current proportions while you drag the crop. You can also type exact pixel values.',
       },
     ],
     faqs: [
@@ -237,21 +237,21 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
         ],
       },
       {
-        q: 'Why did my crop reset after rotating?',
+        q: 'How do I move or resize the crop?',
         a: [
-          text('Rotation and flips change the image orientation, so the crop box is reset and a message is shown. Crop after you have the image the right way up.'),
+          text('Drag inside the selection to move it. Drag an edge or corner to resize it, or drag in the darkened area to draw a new crop. A fixed ratio stays locked while you resize. Rotation and flips keep the same part of the photo selected. Reset crop restores the largest selection for the current ratio. Start over clears the image and restores the default settings.'),
         ],
       },
       {
         q: 'Can I crop to an exact width and height?',
         a: [
-          text('Yes. Enter X, Y, width and height in pixels. Choose a ratio preset first if the output must stay square, 16:9 or another fixed shape, then adjust the position.'),
+          text('Yes. Enter width and height in pixels. Open Position if you need exact X and Y coordinates. Choose a ratio preset first if the output must stay square, 16:9 or another fixed shape.'),
         ],
       },
       {
         q: 'Which format should I save after cropping?',
         a: [
-          text('PNG is the default and keeps transparency. Use JPG for a smaller photograph with no transparency, or WebP if the destination accepts it.'),
+          text('PNG is the default and keeps transparency. Use JPG for a smaller photograph with no transparency; transparent pixels are filled with the JPEG background. WebP keeps transparency when the browser can export it.'),
         ],
       },
       {

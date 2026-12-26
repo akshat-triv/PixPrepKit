@@ -1,84 +1,325 @@
 <script setup lang="ts">
-import { applyTransforms, clampCrop, ratioSize, transformedSize, type RatioName } from '~/lib/crop'
+import { formatByteSize } from '~/lib/byte-format'
+import {
+  CROP_DEFAULTS,
+  applyTransforms,
+} from '~/lib/crop'
+import {
+  applyNumericPosition,
+  applyNumericSize,
+  clampRect,
+  constrainRectToRatio,
+  flipRectHorizontal,
+  flipRectVertical,
+  fullImageRect,
+  largestRatioRect,
+  moveRect,
+  normalizeRotation,
+  parseCustomRatio,
+  parsePixelField,
+  ratioValue,
+  rectCenter,
+  rotateRatioPreset,
+  rotateRectClockwise,
+  rotateRectCounterclockwise,
+  storedFlipAxis,
+  transformedImageSize,
+  type CropRect,
+  type CropRotation,
+  type ImageSize,
+  type RatioPreset,
+} from '~/lib/crop-geometry'
 import {
   canvas2d,
   decodeImage,
+  detectEncoderSupport,
   downloadBlob,
   encodeRaster,
-  formatBytes,
   publicMessage,
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import type { CropSnapshot } from '~/composables/useCropHistory'
 
 const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const { canUndo, canRedo, clear: clearHistory, record, undo: undoHistory, redo: redoHistory } = useCropHistory()
+const workspace = ref<{ canvas?: HTMLCanvasElement; measure: () => void }>()
 const file = shallowRef<File>()
-const preview = ref<HTMLCanvasElement>()
+const sourceBitmap = shallowRef<ImageBitmap>()
 const sourceW = ref(0)
 const sourceH = ref(0)
-const rotation = ref(0)
-const flipH = ref(false)
-const flipV = ref(false)
-const rect = reactive({ x: 0, y: 0, w: 1, h: 1 })
-const ratio = ref<RatioName>('free')
-const format = ref<StillFormat>('png')
-const quality = ref(92)
-const background = ref('#ffffff')
-const notice = ref('')
+const rotation = ref<CropRotation>(CROP_DEFAULTS.rotation)
+const flipH = ref(CROP_DEFAULTS.flipH)
+const flipV = ref(CROP_DEFAULTS.flipV)
+const rect = ref<CropRect>({ x: 0, y: 0, width: 1, height: 1 })
+const ratio = ref<RatioPreset>(CROP_DEFAULTS.ratio)
+const customWidth = ref(CROP_DEFAULTS.customWidth)
+const customHeight = ref(CROP_DEFAULTS.customHeight)
+const format = ref<StillFormat>(CROP_DEFAULTS.format)
+const quality = ref(CROP_DEFAULTS.quality)
+const background = ref(CROP_DEFAULTS.background)
+const support = ref({ jpeg: true, png: true, webp: true })
+const widthText = ref('1')
+const heightText = ref('1')
+const xText = ref('0')
+const yText = ref('0')
+const focused = ref<'width' | 'height' | 'x' | 'y' | ''>('')
+const fieldError = ref('')
+const interacting = ref(false)
+const advancedOpen = ref(false)
+const resetting = ref(false)
+const dragStart = ref<CropSnapshot>()
+const committed = ref<CropSnapshot>()
 const loaded = computed(() => Boolean(file.value) && state.value !== 'idle')
-const view = computed(() => transformedSize({ w: sourceW.value || 1, h: sourceH.value || 1 }, rotation.value))
-const summary = computed(() =>
-  file.value ? formatBytes(file.value.size) + ' original · ' + rect.w + ' × ' + rect.h + ' px' : '',
+const view = computed<ImageSize>(() => transformedImageSize({ width: sourceW.value || 1, height: sourceH.value || 1 }, rotation.value))
+const custom = computed(() => parseCustomRatio(customWidth.value, customHeight.value))
+const ratioNumber = computed(() =>
+  ratioValue(ratio.value, view.value, custom.value.ok ? custom.value.width : 1, custom.value.ok ? custom.value.height : 1),
 )
+const ratioLocked = computed(() => ratio.value !== 'free' && ratioNumber.value != null)
+const summary = computed(() => {
+  if (!file.value) return ''
+  const original = 'Original: ' + sourceW.value + ' × ' + sourceH.value + ' px · ' + formatByteSize(file.value.size)
+  if (view.value.width !== sourceW.value || view.value.height !== sourceH.value) {
+    return original + ' · Transformed: ' + view.value.width + ' × ' + view.value.height + ' px'
+  }
+  return original
+})
+const outputLabel = computed(() => rect.value.width + ' × ' + rect.value.height + ' px · ' + (format.value === 'jpeg' ? 'JPG' : format.value.toUpperCase()))
+const downloadDisabled = computed(() => state.value === 'processing' || !file.value || (ratio.value === 'custom' && !custom.value.ok))
 
-function resetSelection(announce = false) {
-  const box = view.value
-  Object.assign(rect, { x: 0, y: 0, w: box.w, h: box.h })
-  if (ratio.value !== 'free') applyRatio()
-  if (announce) {
-    notice.value = 'The crop selection was reset after the transform.'
-    message.value = notice.value
+function snapshot(): CropSnapshot {
+  return {
+    rect: { ...rect.value },
+    rotation: rotation.value,
+    flipH: flipH.value,
+    flipV: flipV.value,
+    ratio: ratio.value,
+    customWidth: custom.value.ok ? custom.value.width : 1,
+    customHeight: custom.value.ok ? custom.value.height : 1,
   }
 }
 
-function applyRatio() {
-  const box = view.value
-  if (ratio.value === 'free') return
-  const value = ratio.value === 'original' ? box.w / box.h : { '1:1': 1, '4:3': 4 / 3, '3:2': 3 / 2, '16:9': 16 / 9, '9:16': 9 / 16, '4:5': 4 / 5 }[ratio.value]
-  Object.assign(rect, ratioSize(box, value))
+function syncFields() {
+  if (focused.value !== 'width') widthText.value = String(rect.value.width)
+  if (focused.value !== 'height') heightText.value = String(rect.value.height)
+  if (focused.value !== 'x') xText.value = String(rect.value.x)
+  if (focused.value !== 'y') yText.value = String(rect.value.y)
 }
 
-function clamp() {
-  Object.assign(rect, clampCrop(view.value, rect))
+function rememberCommit() {
+  committed.value = snapshot()
 }
 
-async function draw() {
-  if (!file.value) return
-  const decoded = await decodeImage(file.value, job.signal)
-  job.trackBitmap(decoded.bitmap)
-  sourceW.value = decoded.width
-  sourceH.value = decoded.height
-  const transformed = applyTransforms(decoded.bitmap, { w: decoded.width, h: decoded.height }, rotation.value, flipH.value, flipV.value)
-  clamp()
-  await nextTick()
-  const canvas = preview.value
-  if (canvas) {
-    const scale = Math.min(1, 1400 / Math.max(transformed.width, transformed.height))
-    canvas.width = Math.max(1, Math.round(transformed.width * scale))
-    canvas.height = Math.max(1, Math.round(transformed.height * scale))
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      ctx.drawImage(transformed, 0, 0, canvas.width, canvas.height)
-      ctx.strokeStyle = '#ff5b24'
-      ctx.lineWidth = 2
-      ctx.strokeRect(rect.x * scale, rect.y * scale, rect.w * scale, rect.h * scale)
-    }
+function setRect(next: CropRect, commit = false, previous = committed.value || snapshot()) {
+  rect.value = clampRect(view.value, next)
+  syncFields()
+  if (commit) {
+    record(previous, snapshot())
+    rememberCommit()
+  }
+}
+
+function restoreDefaults() {
+  ratio.value = CROP_DEFAULTS.ratio
+  format.value = support.value[CROP_DEFAULTS.format] ? CROP_DEFAULTS.format : 'jpeg'
+  quality.value = CROP_DEFAULTS.quality
+  background.value = CROP_DEFAULTS.background
+  rotation.value = CROP_DEFAULTS.rotation
+  flipH.value = CROP_DEFAULTS.flipH
+  flipV.value = CROP_DEFAULTS.flipV
+  customWidth.value = CROP_DEFAULTS.customWidth
+  customHeight.value = CROP_DEFAULTS.customHeight
+  advancedOpen.value = false
+  fieldError.value = ''
+}
+
+function restoreSnapshot(next: CropSnapshot) {
+  rotation.value = next.rotation
+  flipH.value = next.flipH
+  flipV.value = next.flipV
+  ratio.value = next.ratio
+  customWidth.value = String(next.customWidth)
+  customHeight.value = String(next.customHeight)
+  rect.value = clampRect(view.value, next.rect)
+  syncFields()
+  rememberCommit()
+  void drawPreview()
+}
+
+async function drawPreview() {
+  const bitmap = sourceBitmap.value
+  const exposed = workspace.value?.canvas as HTMLCanvasElement | { value?: HTMLCanvasElement } | undefined
+  const canvas = exposed instanceof HTMLCanvasElement ? exposed : exposed?.value
+  if (!bitmap || !canvas) return
+  const transformed = applyTransforms(bitmap, { w: bitmap.width, h: bitmap.height }, rotation.value, flipH.value, flipV.value)
+  const scale = Math.min(1, 1400 / Math.max(transformed.width, transformed.height))
+  canvas.width = Math.max(1, Math.round(transformed.width * scale))
+  canvas.height = Math.max(1, Math.round(transformed.height * scale))
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(transformed, 0, 0, canvas.width, canvas.height)
   }
   transformed.width = 0
-  job.releaseBitmap(decoded.bitmap)
+  await nextTick()
+  workspace.value?.measure()
+}
+
+function applyPreset(preset: RatioPreset) {
+  const previous = committed.value || snapshot()
+  ratio.value = preset
+  if (preset === 'free') {
+    record(previous, snapshot())
+    rememberCommit()
+    return
+  }
+  const value = ratioValue(preset, view.value, custom.value.ok ? custom.value.width : 1, custom.value.ok ? custom.value.height : 1)
+  if (value == null) return
+  setRect(largestRatioRect(view.value, value, rectCenter(rect.value)), true, previous)
+}
+
+function resetCrop() {
+  const previous = committed.value || snapshot()
+  if (ratio.value === 'free' || ratioNumber.value == null) setRect(fullImageRect(view.value), true, previous)
+  else setRect(largestRatioRect(view.value, ratioNumber.value), true, previous)
+  fieldError.value = ''
+  message.value = ''
+}
+
+function rotate(delta: number) {
+  const previous = snapshot()
+  if (delta > 0) {
+    const next = rotateRectClockwise(view.value, rect.value)
+    rotation.value = normalizeRotation(rotation.value + 90)
+    ratio.value = rotateRatioPreset(ratio.value)
+    if (ratio.value === 'custom') {
+      const width = customWidth.value
+      customWidth.value = customHeight.value
+      customHeight.value = width
+    }
+    rect.value = next.rect
+  } else {
+    const next = rotateRectCounterclockwise(view.value, rect.value)
+    rotation.value = normalizeRotation(rotation.value - 90)
+    ratio.value = rotateRatioPreset(ratio.value)
+    if (ratio.value === 'custom') {
+      const width = customWidth.value
+      customWidth.value = customHeight.value
+      customHeight.value = width
+    }
+    rect.value = next.rect
+  }
+  if (ratio.value === 'original' && ratioNumber.value != null) {
+    rect.value = constrainRectToRatio(view.value, rect.value, ratioNumber.value)
+  }
+  syncFields()
+  record(previous, snapshot())
+  rememberCommit()
+  void drawPreview()
+}
+
+function flip(axis: 'h' | 'v') {
+  const previous = snapshot()
+  const stored = storedFlipAxis(rotation.value, axis)
+  if (stored === 'h') flipH.value = !flipH.value
+  else flipV.value = !flipV.value
+  rect.value = axis === 'h' ? flipRectHorizontal(view.value, rect.value) : flipRectVertical(view.value, rect.value)
+  syncFields()
+  record(previous, snapshot())
+  rememberCommit()
+  void drawPreview()
+}
+
+function undo() {
+  const previous = undoHistory(snapshot())
+  if (previous) restoreSnapshot(previous)
+}
+
+function redo() {
+  const next = redoHistory(snapshot())
+  if (next) restoreSnapshot(next)
+}
+
+function onLiveRect(next: CropRect) {
+  rect.value = clampRect(view.value, next)
+  syncFields()
+}
+
+function onCommitRect(next: CropRect) {
+  const previous = dragStart.value || snapshot()
+  setRect(next, true, previous)
+  dragStart.value = undefined
+}
+
+function onCancelRect() {
+  if (dragStart.value) restoreSnapshot(dragStart.value)
+  dragStart.value = undefined
+}
+
+function onActive(value: boolean) {
+  interacting.value = value
+  if (value) dragStart.value = snapshot()
+}
+
+function onNudge(dx: number, dy: number) {
+  setRect(moveRect(view.value, rect.value, dx, dy), true)
+}
+
+function fieldText(field: 'width' | 'height' | 'x' | 'y') {
+  return field === 'width' ? widthText.value : field === 'height' ? heightText.value : field === 'x' ? xText.value : yText.value
+}
+
+function applyField(field: 'width' | 'height' | 'x' | 'y', commit: boolean) {
+  const max = field === 'width' || field === 'x' ? view.value.width : view.value.height
+  const parsed = parsePixelField(fieldText(field), field === 'x' || field === 'y' ? max : Math.max(1, max))
+  if (!parsed.ok) return false
+  fieldError.value = ''
+  if (field === 'width' || field === 'height') {
+    const value = Math.max(1, parsed.value)
+    setRect(
+      applyNumericSize(view.value, rect.value, field === 'width' ? { width: value } : { height: value }, ratioLocked.value ? ratioNumber.value : null),
+      commit,
+    )
+  } else {
+    setRect(applyNumericPosition(view.value, rect.value, field === 'x' ? { x: parsed.value } : { y: parsed.value }), commit)
+  }
+  return true
+}
+
+function onFieldInput(field: 'width' | 'height' | 'x' | 'y') {
+  applyField(field, false)
+}
+
+function commitField(field: 'width' | 'height' | 'x' | 'y') {
+  focused.value = ''
+  if (!applyField(field, true)) {
+    fieldError.value = 'Enter a valid pixel value.'
+    syncFields()
+    return
+  }
+  syncFields()
+}
+
+function unlockRatio() {
+  if (ratio.value === 'free') return
+  const previous = snapshot()
+  ratio.value = 'free'
+  record(previous, snapshot())
+  rememberCommit()
+}
+
+function lockRatio() {
+  if (ratio.value !== 'free') return
+  const previous = snapshot()
+  ratio.value = 'custom'
+  customWidth.value = String(rect.value.width)
+  customHeight.value = String(rect.value.height)
+  record(previous, snapshot())
+  rememberCommit()
 }
 
 async function load(files: File[]) {
@@ -86,18 +327,25 @@ async function load(files: File[]) {
   if (files.length > 1) return warn('Choose one image for this tool.')
   const id = job.start()
   selected()
+  restoreDefaults()
+  clearHistory()
   file.value = files[0]
-  rotation.value = 0
-  flipH.value = false
-  flipV.value = false
-  notice.value = ''
   try {
     const decoded = await decodeImage(files[0]!, job.signal)
+    if (!stillCurrent(id)) {
+      decoded.bitmap.close()
+      return
+    }
+    sourceBitmap.value?.close()
+    sourceBitmap.value = decoded.bitmap
+    job.trackBitmap(decoded.bitmap)
     sourceW.value = decoded.width
     sourceH.value = decoded.height
-    decoded.bitmap.close()
-    resetSelection()
-    await draw()
+    rect.value = fullImageRect({ width: decoded.width, height: decoded.height })
+    syncFields()
+    rememberCommit()
+    await nextTick()
+    await drawPreview()
     if (!stillCurrent(id)) return
     selected()
   } catch (error) {
@@ -119,78 +367,69 @@ async function sample() {
 }
 
 function reset() {
+  resetting.value = true
+  job.cancel()
+  sourceBitmap.value?.close()
+  sourceBitmap.value = undefined
   file.value = undefined
-  rotation.value = 0
-  flipH.value = false
-  flipV.value = false
-  notice.value = ''
+  sourceW.value = 0
+  sourceH.value = 0
+  restoreDefaults()
+  clearHistory()
+  interacting.value = false
+  dragStart.value = undefined
+  rect.value = { x: 0, y: 0, width: 1, height: 1 }
   clear()
-}
-
-function rotate(delta: number) {
-  rotation.value = (rotation.value + delta + 360) % 360
-  resetSelection(true)
-  void draw()
-}
-function flip(axis: 'h' | 'v') {
-  if (axis === 'h') flipH.value = !flipH.value
-  else flipV.value = !flipV.value
-  resetSelection(true)
-  void draw()
-}
-
-function onKey(event: KeyboardEvent) {
-  const step = event.shiftKey ? 10 : 1
-  if (event.key === 'ArrowLeft') rect.x -= step
-  else if (event.key === 'ArrowRight') rect.x += step
-  else if (event.key === 'ArrowUp') rect.y -= step
-  else if (event.key === 'ArrowDown') rect.y += step
-  else return
-  event.preventDefault()
-  clamp()
-  void draw()
-}
-
-function pointer(event: PointerEvent) {
-  const canvas = preview.value
-  if (!canvas) return
-  const box = canvas.getBoundingClientRect()
-  const scaleX = view.value.w / box.width
-  const scaleY = view.value.h / box.height
-  const x = (event.clientX - box.left) * scaleX
-  const y = (event.clientY - box.top) * scaleY
-  rect.x = Math.round(x - rect.w / 2)
-  rect.y = Math.round(y - rect.h / 2)
-  clamp()
-  void draw()
+  void nextTick(() => {
+    resetting.value = false
+  })
 }
 
 async function download() {
   const source = file.value
-  if (!source) return
-  await run(async ({ signal }) => {
+  if (!source || downloadDisabled.value) return
+  if (!support.value[format.value]) {
+    message.value = "Your browser doesn't support this output format."
+    return
+  }
+  await run(async ({ id, signal }) => {
     const decoded = await decodeImage(source, signal)
     job.trackBitmap(decoded.bitmap)
     try {
       const transformed = applyTransforms(decoded.bitmap, { w: decoded.width, h: decoded.height }, rotation.value, flipH.value, flipV.value)
-      const crop = clampCrop({ w: transformed.width, h: transformed.height }, rect)
-      const canvas = canvas2d(crop.w, crop.h)
+      const crop = clampRect({ width: transformed.width, height: transformed.height }, rect.value)
+      const canvas = canvas2d(crop.width, crop.height)
       const ctx = canvas.getContext('2d')
       if (!ctx) throw new Error('canvas')
       if (format.value === 'jpeg') {
         ctx.fillStyle = background.value
-        ctx.fillRect(0, 0, crop.w, crop.h)
+        ctx.fillRect(0, 0, crop.width, crop.height)
       }
-      ctx.drawImage(transformed, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h)
+      ctx.drawImage(transformed, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
       const blob = await encodeRaster(canvas, format.value, format.value === 'png' ? 1 : quality.value / 100)
       canvas.width = 0
       transformed.width = 0
+      if (!stillCurrent(id)) return
       downloadBlob(blob, safeDownloadName(source.name, '-pixprep', format.value))
-      message.value = crop.w + ' × ' + crop.h + ' px · ' + formatBytes(blob.size)
+      message.value = crop.width + ' × ' + crop.height + ' px · ' + formatByteSize(blob.size)
     } finally {
       job.releaseBitmap(decoded.bitmap)
     }
   })
+}
+
+function onWindowKey(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('input, textarea, select, [contenteditable]')) return
+  const key = event.key.toLowerCase()
+  if ((event.metaKey || event.ctrlKey) && key === 'z') {
+    event.preventDefault()
+    if (event.shiftKey) redo()
+    else undo()
+  } else if (event.ctrlKey && key === 'y') {
+    event.preventDefault()
+    redo()
+  }
 }
 
 watch(() => props.incoming, (files) => {
@@ -200,76 +439,161 @@ watch(() => props.incoming, (files) => {
   }
 }, { immediate: true })
 
-watch([() => rect.x, () => rect.y, () => rect.w, () => rect.h], () => {
-  clamp()
-  if (file.value && state.value !== 'processing') void draw()
-})
-watch(ratio, () => {
-  applyRatio()
-  if (file.value && state.value !== 'processing') void draw()
+function applyCustomRatio() {
+  if (ratio.value !== 'custom' || !custom.value.ok) return
+  applyPreset('custom')
+}
+
+watch([format, quality, background, rect, rotation, flipH, flipV], () => {
+  if (resetting.value || interacting.value) return
+  if (state.value === 'processing') {
+    job.cancel()
+    selected()
+  }
+  if (state.value === 'results') message.value = ''
 })
 
-onBeforeUnmount(reset)
+onMounted(async () => {
+  support.value = await detectEncoderSupport()
+  if (!support.value[format.value]) format.value = support.value.png ? 'png' : 'jpeg'
+  window.addEventListener('keydown', onWindowKey)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onWindowKey)
+  reset()
+})
 </script>
 <template>
   <EditorChrome
     :loaded="loaded"
     :summary="summary"
-    :status="message || notice"
+    :status="message"
     :status-error="state === 'error'"
     :busy="state === 'processing'"
+    :download-disabled="downloadDisabled"
+    primary-label="Download cropped image"
     @sample="sample"
     @reset="reset"
     @submit="download"
   >
     <template #preview>
-      <canvas
-        id="preview"
-        ref="preview"
-        class="checker"
-        tabindex="0"
-        aria-label="Image preview"
-        @pointerdown="pointer"
-        @keydown="onKey"
-      />
+      <div class="crop-preview">
+        <CropToolbar
+          :can-undo="canUndo"
+          :can-redo="canRedo"
+          @rotate="rotate"
+          @flip="flip"
+          @reset="resetCrop"
+          @undo="undo"
+          @redo="redo"
+        />
+        <CropWorkspace
+          ref="workspace"
+          :image="view"
+          :rect="rect"
+          :ratio="ratioLocked ? ratioNumber : null"
+          @change="onLiveRect"
+          @commit="onCommitRect"
+          @cancel="onCancelRect"
+          @active="onActive"
+          @nudge="onNudge"
+        />
+        <p class="soft crop-help">Drag inside the selection to move it. Drag an edge or corner to resize it.</p>
+      </div>
     </template>
+    <CropAspectRatioSelector
+      v-model:ratio="ratio"
+      v-model:custom-width="customWidth"
+      v-model:custom-height="customHeight"
+      @change="applyPreset"
+      @swap="applyPreset(ratio)"
+      @custom="applyCustomRatio"
+    />
     <div class="field-row">
-      <label>X (px)<input v-model.number="rect.x" type="number" name="x" min="0"></label>
-      <label>Y (px)<input v-model.number="rect.y" type="number" name="y" min="0"></label>
+      <label>
+        Width (px)
+        <input
+          v-model="widthText"
+          type="text"
+          name="width"
+          inputmode="numeric"
+          @focus="focused = 'width'"
+          @input="onFieldInput('width')"
+          @blur="commitField('width')"
+          @keydown.enter.prevent="commitField('width')"
+        >
+      </label>
+      <label>
+        Height (px)
+        <input
+          v-model="heightText"
+          type="text"
+          name="height"
+          inputmode="numeric"
+          @focus="focused = 'height'"
+          @input="onFieldInput('height')"
+          @blur="commitField('height')"
+          @keydown.enter.prevent="commitField('height')"
+        >
+      </label>
     </div>
-    <div class="field-row">
-      <label>Width (px)<input v-model.number="rect.w" type="number" name="width" min="1"></label>
-      <label>Height (px)<input v-model.number="rect.h" type="number" name="height" min="1"></label>
-    </div>
-    <label>
-      Aspect ratio
-      <select v-model="ratio" name="ratio">
-        <option value="free">Freeform</option>
-        <option value="original">Original</option>
-        <option value="1:1">1:1</option>
-        <option value="4:3">4:3</option>
-        <option value="3:2">3:2</option>
-        <option value="16:9">16:9</option>
-        <option value="9:16">9:16</option>
-        <option value="4:5">4:5</option>
-      </select>
-    </label>
-    <div class="field-row">
-      <button type="button" class="secondary" @click="rotate(-90)">Rotate left</button>
-      <button type="button" class="secondary" @click="rotate(90)">Rotate right</button>
-    </div>
-    <div class="field-row">
-      <button type="button" class="secondary" @click="flip('h')">Flip horizontal</button>
-      <button type="button" class="secondary" @click="flip('v')">Flip vertical</button>
-    </div>
+    <p class="soft crop-lock">
+      <template v-if="ratioLocked">Aspect ratio locked to {{ ratio === 'custom' ? customWidth + ':' + customHeight : ratio === 'original' ? 'original' : ratio }}.</template>
+      <template v-else>Width and height can change independently.</template>
+      <button v-if="ratioLocked" type="button" class="text-btn" @click="unlockRatio">Unlock</button>
+      <button v-else type="button" class="text-btn" @click="lockRatio">Lock current ratio</button>
+    </p>
+    <p v-if="fieldError" class="error" role="alert">{{ fieldError }}</p>
+    <details class="crop-advanced" :open="advancedOpen" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">
+      <summary>Position</summary>
+      <div class="field-row">
+        <label>
+          X (px)
+          <input
+            v-model="xText"
+            type="text"
+            name="x"
+            inputmode="numeric"
+            @focus="focused = 'x'"
+            @input="onFieldInput('x')"
+            @blur="commitField('x')"
+            @keydown.enter.prevent="commitField('x')"
+          >
+        </label>
+        <label>
+          Y (px)
+          <input
+            v-model="yText"
+            type="text"
+            name="y"
+            inputmode="numeric"
+            @focus="focused = 'y'"
+            @input="onFieldInput('y')"
+            @blur="commitField('y')"
+            @keydown.enter.prevent="commitField('y')"
+          >
+        </label>
+      </div>
+    </details>
     <label>
       Save as
       <select v-model="format" name="fmt">
-        <option value="png">PNG</option>
-        <option value="jpeg">JPG</option>
-        <option value="webp">WebP</option>
+        <option v-if="support.png" value="png">PNG</option>
+        <option v-if="support.jpeg" value="jpeg">JPG</option>
+        <option v-if="support.webp" value="webp">WebP</option>
       </select>
     </label>
-    <p class="soft">Arrow keys move the crop. Numeric fields set exact transformed pixels.</p>
+    <label v-if="format !== 'png'">
+      Quality
+      <output>{{ quality }}%</output>
+      <input v-model.number="quality" type="range" name="quality" min="10" max="100" aria-label="Quality">
+    </label>
+    <p v-else class="soft">PNG is lossless. Quality does not apply.</p>
+    <label v-if="format === 'jpeg'" class="check">
+      JPEG background
+      <input v-model="background" type="color" name="background">
+    </label>
+    <p v-if="format === 'jpeg'" class="soft">Transparent pixels are filled with the JPEG background. White is the default.</p>
+    <p class="soft">{{ outputLabel }}</p>
   </EditorChrome>
 </template>

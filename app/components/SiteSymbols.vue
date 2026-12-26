@@ -20,6 +20,14 @@
 <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3.5 13.7 9l5.8 1.7-5.8 1.7L12 18l-1.7-5.6L4.5 10.7 10.3 9 12 3.5Z"/></symbol>
 <symbol id="square" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1.5"/></symbol>
 <symbol id="crop" viewBox="0 0 24 24"><path d="M7 3.5v13.5h13.5M3.5 7H17v13.5"/></symbol>
+<symbol id="rotate-ccw" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 5.5v4h4"/></symbol>
+<symbol id="rotate-cw" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 5.5v4h-4"/></symbol>
+<symbol id="flip-h" viewBox="0 0 24 24"><path d="M12 4v16"/><path d="M8 8 4.5 12 8 16"/><path d="m16 8 3.5 4L16 16"/></symbol>
+<symbol id="flip-v" viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M8 8 12 4.5 16 8"/><path d="m8 16 4 3.5 4-3.5"/></symbol>
+<symbol id="undo" viewBox="0 0 24 24"><path d="M8 8H4.5V4.5"/><path d="M4.8 8.2A7.5 7.5 0 1 1 6 17.5"/></symbol>
+<symbol id="redo" viewBox="0 0 24 24"><path d="M16 8h3.5V4.5"/><path d="M19.2 8.2A7.5 7.5 0 1 0 18 17.5"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.1-5.2"/><path d="M19.5 4.8v4.2h-4.2"/></symbol>
+<symbol id="swap" viewBox="0 0 24 24"><path d="M7 8h11l-3-3"/><path d="M17 16H6l3 3"/></symbol>
 <symbol id="stack" viewBox="0 0 24 24"><rect x="6" y="3.5" width="12" height="5" rx="1"/><rect x="6" y="9.5" width="12" height="5" rx="1"/><rect x="6" y="15.5" width="12" height="5" rx="1"/></symbol>
 <symbol id="columns" viewBox="0 0 24 24"><rect x="3.5" y="5" width="7.5" height="14" rx="1.2"/><rect x="13" y="5" width="7.5" height="14" rx="1.2"/></symbol>
 <symbol id="pen" viewBox="0 0 24 24"><path d="m14.2 5.2 4.6 4.6L9.2 19.4H4.6v-4.6L14.2 5.2Z"/><path d="m12.4 7 4.6 4.6"/></symbol>
