@@ -72,6 +72,10 @@ Use docs/SEO-STRATEGY.md for full requirements.
 
 **Phase 4 gate:** Engineering done and ready for owner review. No real domain purchase, DNS, deployment, indexing, analytics activation or ads enabled by agent. If an engineering blocker persists, mark this gate not complete and state exactly why.
 
+## Post-launch editor work
+
+- [x] **Sign & Watermark overhaul — browser acceptance.** Focused Playwright 10/10, light/dark checks at 320–1440 px and Chromium touch emulation passed. Final `npm run verify`: 104 unit tests, 11 routes and 130 Chromium tests passed. See `docs/IMPLEMENTATION-REPORT.md` for two intermittent failures on earlier runs.
+
 ## Phase 5 — Developer only: production launch
 
 Detailed walkthrough: docs/DEPLOYMENT.md.

@@ -402,12 +402,12 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         icon: 'stamp',
         title: 'Watermarks',
-        body: 'Add text or a logo to mark ownership or draft status. Place one overlay and adjust the size so it stays readable without covering the subject.',
+        body: 'Add text or a logo to mark ownership or draft status. Use a single overlay or a repeated pattern, then adjust size, outline and shadow so the mark stays readable.',
       },
       {
         icon: 'sliders',
         title: 'Placement and opacity',
-        body: 'Drag the overlay or use the nine position presets. Lower opacity to keep the photo readable. A margin keeps the mark away from the edge. Opacity 0 leaves a lossless PNG unchanged.',
+        body: 'Drag, resize or rotate the overlay, or use the nine position presets. Lower opacity to keep the photo readable. A margin keeps the mark away from the edge. Opacity 0 leaves a lossless PNG unchanged.',
       },
     ],
     faqs: [
@@ -426,13 +426,13 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'Will the watermark stay visible on every photo?',
         a: [
-          text('The same size, opacity and position are applied to each image in the batch. Preview another image in the list if some photos are much lighter or darker than the first. One result downloads directly; several results download as pixprepkit-watermarked.zip.'),
+          text('The same content and styling apply to every image. You can keep one placement for the batch or adjust the current image only. Preview another photo if some files are much lighter or darker. One result downloads directly; several results download as pixprepkit-watermarked.zip.'),
         ],
       },
       {
         q: 'Should I save as PNG or JPG?',
         a: [
-          text('PNG keeps sharp text and any transparency in a logo. JPG is smaller for photographs but can soften thin strokes. Check a thin signature after export if the mark must stay crisp.'),
+          text('PNG keeps sharp text, logo transparency and drawn signatures. JPG is smaller for photographs and uses a background colour for transparent pixels. WebP can keep transparency. Check a thin signature after export if the mark must stay crisp.'),
         ],
       },
       {
