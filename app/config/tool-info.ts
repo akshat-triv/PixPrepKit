@@ -332,58 +332,54 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
     ],
   },
   'combine-images': {
-    description: 'Join images side by side or stacked, in your browser.',
+    description: 'Join photos in a row, stack, grid or collage, in your browser.',
     heading: 'How should I arrange my images?',
     cards: [
       {
         icon: 'columns',
-        title: 'Side by side',
-        body: 'Place images in a horizontal row. This suits before-and-after pairs, comparison shots and wide banners. Images keep their original size unless you resize them first.',
+        title: 'Rows, stacks, grids and collages',
+        body: 'Place images side by side, top to bottom, in a grid, or in a collage. Auto-fit scales photos to a common height or width. Original size keeps each photo’s pixel dimensions.',
       },
       {
         icon: 'stack',
-        title: 'Top to bottom',
-        body: 'Stack images in a vertical column. This is useful for long instructions, comic strips or screenshots that should be read in order.',
+        title: 'Arrange and adjust',
+        body: 'Select a photo on the canvas or in the list. Drag one photo onto another to swap them, or switch to Adjust to move and zoom a photo inside its frame.',
       },
       {
         icon: 'sliders',
-        title: 'Gap, padding and alignment',
-        body: 'Gap adds space between images. Padding adds space around the outside. Alignment places shorter images at the start, centre or end of the row or column.',
+        title: 'Gap, padding and export',
+        body: 'Gap adds space between images. Padding adds space around the outside. Save as PNG or WebP with transparency, or JPG with a solid background.',
       },
     ],
     faqs: [
       {
-        q: 'Why do my images look different sizes?',
+        q: 'Do I need to resize images first?',
         a: [
-          text('Combine Images keeps each photo’s original pixel size. Resize them first with '),
-          link('Resize Image', '/resize-image'),
-          text(' if you want matching heights in a row or matching widths in a stack.'),
+          text('No. Auto-fit scales photos to a matching height in a row or a matching width in a stack, without stretching. Choose Original size if you need pixel-perfect joining.'),
         ],
       },
       {
         q: 'How many images do I need?',
         a: [
-          text('Add at least two valid images. You can include up to 20. Download stays unavailable until two or more files can be used and none of the selected files are in error.'),
+          text('Add at least two valid images. You can include up to 20, and you can add more photos later without starting over. Download stays unavailable until two or more files can be used and none of the selected files are in error.'),
         ],
       },
       {
         q: 'Can I change the order?',
         a: [
-          text('Yes. Use Move up and Move down in the list. The preview follows that order, from left to right or from top to bottom.'),
+          text('Yes. Drag photos on the canvas to swap them, or use Move up and Move down in the list. The preview follows that order.'),
+        ],
+      },
+      {
+        q: 'How do Fit and Fill work?',
+        a: [
+          text('Fit keeps the whole photo visible inside its cell. Fill covers the cell and may crop the edges. You can drag and zoom a filled photo to choose the visible area.'),
         ],
       },
       {
         q: 'How do I keep a transparent background?',
         a: [
           text('Turn on Transparent background and save as PNG or WebP. JPG cannot store transparency, so a solid background colour is used instead.'),
-        ],
-      },
-      {
-        q: 'Can I put the combined image into a PDF?',
-        a: [
-          text('Yes. Download the combined image, then open '),
-          link('Image to PDF', '/image-to-pdf'),
-          text(' if you need a printable page. Combining first is useful when several photos should appear together on one page.'),
         ],
       },
       {

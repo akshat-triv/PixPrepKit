@@ -68,7 +68,7 @@ export const pages: Record<string, PageCopy> = {
   },
   '/combine-images': {
     title: 'Combine Images Side by Side or Vertically — PixPrepKit',
-    description: 'Join images side by side or vertically in your browser. Set gap, padding and alignment, then download the combined image.',
+    description: 'Join images side by side, vertically, in a grid or collage in your browser. Auto-fit sizes, set gap and padding, then download the combined image.',
   },
   '/watermark-image': {
     title: 'Sign and Watermark Images Online — PixPrepKit',

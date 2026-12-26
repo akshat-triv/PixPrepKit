@@ -143,18 +143,20 @@ Use maintained client-side PDF library (e.g. pdf-lib or jsPDF only after evaluat
 
 ## 6. Image Combiner — /combine-images
 
-**Purpose:** Merge 2–20 images into one static image, not a full collage editor.
+**Purpose:** Merge 2–20 images into one static image with horizontal, vertical, grid or collage layouts.
 
 **Controls**
-- Multiple image list, reorder with buttons and drag, remove; at least two valid items.
-- Horizontal or Vertical. Gap/padding nonnegative whole pixels with bounded max (e.g. 0–200). Alignment on cross axis Start/Center/End. Background transparent (if format supports alpha) or user-selected solid color. Default keep oriented image sizes; optional explicit fit common height (horizontal) / width (vertical) maintaining aspect ratio if simple and fully tested, no forced stretch. Show exact combined dimensions before process.
-- Preview and download JPG/PNG/WebP as supported; JPEG needs solid background.
+- Multiple image list, reorder with buttons and drag, remove, append up to 20; at least two valid items. Start over restores defaults.
+- Layouts: Horizontal, Vertical, Grid, Collage. Horizontal/Vertical support Auto-fit (default) and Original size. Auto-fit uses a common height or width, preserves aspect ratio and does not stretch. Original size keeps oriented pixels and shows alignment only when images differ on the cross axis.
+- Grid: suggested columns, derived rows, cell ratios, Fit/Fill, incomplete last row centred or expanded. Collage: deterministic suggestions from image count, orientation and canvas ratio. Canvas aspect applies to Grid and Collage.
+- Gap/padding nonnegative whole pixels with bounded max 0–200. Background transparent for PNG/WebP or a solid colour. JPEG disables transparency and uses the solid colour. Show exact combined dimensions before process. Invalidate download status after edits.
+- Preview and download JPG/PNG/WebP as supported. Export omits selection outlines, handles and checkerboards.
 
 **Implementation**
-For no resizing, horizontal output W = sum widths + gap*(n-1) + 2*padding, H = max heights + 2*padding; vertical analog. Compute offsets on cross axis using alignment and consistent rounding. Validate output dimensions/pixels before canvas allocation. If over limits, tell user lower size/count or optionally offer explicitly scaled overall output without hidden crop or stretching. If implementing equal cross-size, compute scaled sizes first and validate. Draw in order with appropriate background. Don't retain all full-resolution canvases if serial decode/draw feasible.
+Keep `combine()` for Original size: horizontal W = sum widths + gap*(n-1) + 2*padding, H = max heights + 2*padding; vertical analog. Auto-fit, grid and collage geometry live in `combineGeometry.ts` and drive both preview and export. Validate output dimensions/pixels before canvas allocation. Draw in order with the same placement math. Decode serially; cache preview bitmaps; do not re-encode during pointer moves.
 
 **Acceptance**
-Given 100×50 and 60×80, gap 10, padding 5, horizontal → 180×90; vertical → 110×150. Check color boundaries, gap, padding, alignment/order; reorder changes visible order. Transparent background preserved in PNG and flattened for JPEG. Bounds/caps, remove to one item disables process; valid output decoded.
+Given 100×50 and 60×80, gap 10, padding 5, Original horizontal → 180×90; vertical → 110×150. 800×400, 300×600 and 200×200 Original horizontal → 1300×600; vertical → 800×1200. Auto-fit height 200 → 700×200; width 200 → 200×700. Grid and collage include every image. Transparent background preserved in PNG and flattened for JPEG. Bounds/caps, remove to one item disables process; invalid settings disable download; valid output decoded.
 
 ## 7. Sign & Watermark Image — /watermark-image
 
