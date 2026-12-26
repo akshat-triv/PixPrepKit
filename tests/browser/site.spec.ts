@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './ready'
 import { compressAndDownload } from './compress-flow'
+import { pages } from '../../app/config/pages'
 import tools from '../../app/config/tools.json' with { type: 'json' }
 
 const routes = ['/', ...tools.map((tool) => '/' + tool.slug), '/privacy-policy', '/terms-of-use']
@@ -109,6 +110,24 @@ test('trailing slash routes support direct loads, client navigation and history'
   await page.goto('/privacy-policy/')
   await page.locator('.legal-toc').getByRole('link', { name: 'Analytics and your choices' }).click()
   await expect(page).toHaveURL('/privacy-policy/#analytics')
+})
+
+test('client navigation updates page metadata', async ({ page }) => {
+  const expectMeta = async (key: keyof typeof pages) => {
+    const { title, description } = pages[key]!
+    await expect(page).toHaveTitle(title)
+    for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]'])
+      await expect(page.locator(selector)).toHaveAttribute('content', title)
+    for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]'])
+      await expect(page.locator(selector)).toHaveAttribute('content', description)
+  }
+  await page.goto('/')
+  await expectMeta('/')
+  await page.locator('.tool-grid').getByText('Remove Background', { exact: true }).click()
+  await expect(page).toHaveURL('/remove-background/')
+  await expectMeta('/remove-background')
+  await page.goBack()
+  await expectMeta('/')
 })
 
 test('every tool keeps landing sections visible after sample and reset', async ({ page }) => {

@@ -40,7 +40,7 @@ jobs:
           NUXT_PUBLIC_BRAND_NAME: 'PixPrepKit'
           NUXT_PUBLIC_OWNER_NAME: 'Akshat Trivedi'
           NUXT_PUBLIC_CONTACT_EMAIL: 'akshattriv.iit@gmail.com'
-          NUXT_PUBLIC_POLICY_EFFECTIVE_DATE: '2026-12-25'
+          NUXT_PUBLIC_POLICY_EFFECTIVE_DATE: '2026-12-27'
           NUXT_PUBLIC_UMAMI_SCRIPT_URL: 'https://cloud.umami.is/script.js'
           NUXT_PUBLIC_UMAMI_WEBSITE_ID: '1f0a1cd3-b22f-4ab7-9121-4619752fc71b'
           NUXT_PUBLIC_UMAMI_HOST_URL: 'https://gateway.umami.is'

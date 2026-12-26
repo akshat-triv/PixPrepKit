@@ -2,6 +2,9 @@ export interface PageCopy {
   title: string
   description: string
   h1?: string
+  /** Structured-data overrides. Defaults come from the tool registry and usePageSeo. */
+  appName?: string
+  browserRequirements?: string
 }
 
 export const OG_IMAGE = {
@@ -44,7 +47,7 @@ export function publicPath(input: string) {
 export const pages: Record<string, PageCopy> = {
   '/': {
     title: 'Free Online Image Tools — PixPrepKit',
-    description: 'Free image tools that run in your browser. Compress, resize, convert, crop, combine, sign and remove solid backgrounds. Files stay on your device.',
+    description: 'Free image tools that run in your browser. Compress, resize, convert, crop, combine, sign and remove backgrounds. Files stay on your device.',
   },
   '/compress-image': {
     title: 'Compress Images Online to a Target Size — PixPrepKit',
@@ -75,8 +78,10 @@ export const pages: Record<string, PageCopy> = {
     description: 'Add text, a logo or an authorized visual signature in your browser. This overlay is not a verified digital signature.',
   },
   '/remove-background': {
-    title: 'Remove Solid Image Backgrounds — PixPrepKit',
-    description: 'Remove a solid background by matching color in your browser, then export PNG. This is color matching, not subject recognition.',
+    title: 'Free AI Background Remover Online — PixPrepKit',
+    description: 'Remove image backgrounds automatically with AI or manually by colour. Create transparent PNG and WebP images for free, directly in your browser. No uploads required.',
+    appName: 'AI Background Remover — PixPrepKit',
+    browserRequirements: 'Requires a modern browser with JavaScript and Canvas. Automatic AI removal also requires WebAssembly.',
   },
   '/privacy-policy': {
     title: 'Privacy Policy — PixPrepKit',

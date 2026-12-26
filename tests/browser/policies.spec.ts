@@ -8,7 +8,7 @@ test('policy pages render, cross-link and stay noindex', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'akshattriv.iit@gmail.com' }).first()).toBeVisible()
   await expect(page.getByText(/Akshat Trivedi/).first()).toBeVisible()
   await expect(page.getByRole('link', { name: 'pixprepkit.com' }).first()).toBeVisible()
-  await expect(page.getByText('Last updated: 25 December 2026')).toBeVisible()
+  await expect(page.getByText('Last updated: 27 December 2026')).toBeVisible()
   await expect(page.getByText(/working brand|akshattrivedi\.dev|does not invent|eleven public routes/)).toHaveCount(0)
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
