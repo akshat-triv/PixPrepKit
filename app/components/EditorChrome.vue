@@ -50,13 +50,11 @@ onUpdated(paintRanges)
           <canvas id="preview" class="checker" aria-label="Image preview" />
         </slot>
       </div>
-      <div class="action-row">
-        <span id="file-summary" class="soft">{{ summary }}</span>
-        <div class="queue-actions">
+      <ImageListToolbar :summary="summary" @reset="emit('reset')">
+        <template #actions>
           <slot name="queue-actions" />
-          <button id="reset" class="text-btn" type="button" @click="emit('reset')">Start over</button>
-        </div>
-      </div>
+        </template>
+      </ImageListToolbar>
       <div id="queue">
         <slot name="queue" />
       </div>

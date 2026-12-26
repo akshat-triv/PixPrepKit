@@ -10,6 +10,7 @@ import {
   safeDownloadName,
   sniffFormat,
 } from '~/lib/image-io'
+import { queueItemToListItem } from '~/lib/image-list'
 import {
   PDF_COPY,
   PDF_DEFAULTS,
@@ -46,12 +47,7 @@ const itemErrors = ref<Record<string, string>>({})
 const pageUrls = ref<Record<string, string>>({})
 const liveMessage = ref('')
 const stageSize = reactive({ w: 0, h: 0 })
-const dragId = ref('')
-const dragFrom = ref(-1)
-const insertIndex = ref(-1)
-const dragMoved = ref(false)
 let observer: ResizeObserver | undefined
-let dragPointer = -1
 
 const loaded = computed(() => items.value.length > 0 && state.value !== 'idle')
 const current = computed(() => items.value.find((item) => item.id === selectedId.value) || items.value[0])
@@ -77,6 +73,14 @@ const downloadDisabled = computed(
   () => !items.value.length || invalidCount.value > 0 || !marginReady.value || state.value === 'processing',
 )
 const summary = computed(() => (items.value.length ? countLabel(items.value.length, 'page') : ''))
+const listItems = computed(() =>
+  items.value.map((item) =>
+    queueItemToListItem(item, {
+      error: itemError(item) || undefined,
+      size: undefined,
+    }),
+  ),
+)
 const blockMessage = computed(() => (invalidCount.value ? invalidPagesMessage(invalidCount.value) : ''))
 const currentLayout = computed(() => {
   const item = current.value
@@ -122,10 +126,6 @@ const settingsKey = computed(() =>
 
 function itemError(item: (typeof items.value)[number]) {
   return itemErrors.value[item.id] || item.error || ''
-}
-
-function actionName(verb: string, index: number, name: string) {
-  return verb + ' page ' + (index + 1) + ', ' + name
 }
 
 async function sniffFile(file: File) {
@@ -225,7 +225,6 @@ function invalidateResult() {
 function resetWorkspace(restoreSettings = true) {
   resetting.value = true
   job.cancel()
-  cancelDrag()
   revokePageUrls()
   clearQueue()
   selectedId.value = ''
@@ -294,25 +293,27 @@ async function sample() {
   }
 }
 
-function move(index: number, delta: number) {
-  const next = [...items.value]
-  const swap = index + delta
-  if (swap < 0 || swap >= next.length) return
-  ;[next[index], next[swap]] = [next[swap]!, next[index]!]
-  items.value = next
-  invalidateResult()
-  liveMessage.value = 'Moved page ' + (index + 1) + ' to position ' + (swap + 1) + '.'
-}
-
-function reorder(from: number, to: number) {
+function applyOrder(from: number, to: number, swap: boolean) {
   if (from === to || from < 0 || to < 0 || from >= items.value.length || to >= items.value.length) return
   const next = [...items.value]
-  const [moved] = next.splice(from, 1)
-  if (!moved) return
-  next.splice(to, 0, moved)
+  if (swap) {
+    ;[next[from], next[to]] = [next[to]!, next[from]!]
+  } else {
+    const [moved] = next.splice(from, 1)
+    if (!moved) return
+    next.splice(to, 0, moved)
+  }
   items.value = next
   invalidateResult()
   liveMessage.value = 'Moved page ' + (from + 1) + ' to position ' + (to + 1) + '.'
+}
+
+function movePage(payload: { fromIndex: number; toIndex: number }) {
+  applyOrder(payload.fromIndex, payload.toIndex, true)
+}
+
+function reorderPages(payload: { fromIndex: number; toIndex: number }) {
+  applyOrder(payload.fromIndex, payload.toIndex, false)
 }
 
 async function removeItem(id: string) {
@@ -341,76 +342,6 @@ async function removeItem(id: string) {
     document.querySelector<HTMLButtonElement>('[data-remove="' + (remaining[index]?.id || remaining[index - 1]?.id || '') + '"]') ||
     document.querySelector<HTMLButtonElement>('[data-pick="tool"]')
   focusTarget?.focus()
-}
-
-function rowFromPoint(y: number) {
-  const rows = [...document.querySelectorAll<HTMLElement>('.pdf-page-row')]
-  for (const [index, row] of rows.entries()) {
-    const box = row.getBoundingClientRect()
-    if (y >= box.top && y <= box.bottom) return index
-    if (y < box.top) return index
-  }
-  return Math.max(0, rows.length - 1)
-}
-
-function cancelDrag() {
-  dragId.value = ''
-  dragFrom.value = -1
-  insertIndex.value = -1
-  dragMoved.value = false
-  dragPointer = -1
-  document.body.classList.remove('pdf-reordering')
-}
-
-function onHandleDown(event: PointerEvent, id: string, index: number) {
-  if (event.button !== 0 && event.pointerType === 'mouse') return
-  const target = event.currentTarget as HTMLElement
-  target.setPointerCapture(event.pointerId)
-  dragPointer = event.pointerId
-  dragId.value = id
-  dragFrom.value = index
-  insertIndex.value = index
-  dragMoved.value = false
-  document.body.classList.add('pdf-reordering')
-}
-
-function autoScrollDrag(y: number) {
-  const queue = document.getElementById('queue')
-  if (queue && queue.scrollHeight > queue.clientHeight + 1) {
-    const box = queue.getBoundingClientRect()
-    if (y < box.top + 40) queue.scrollTop -= 18
-    else if (y > box.bottom - 40) queue.scrollTop += 18
-  }
-  if (y < 56) window.scrollBy(0, -16)
-  else if (y > window.innerHeight - 56) window.scrollBy(0, 16)
-}
-
-function onHandleMove(event: PointerEvent) {
-  if (dragPointer !== event.pointerId || dragFrom.value < 0) return
-  const next = rowFromPoint(event.clientY)
-  if (next !== insertIndex.value) dragMoved.value = true
-  insertIndex.value = next
-  autoScrollDrag(event.clientY)
-}
-
-function onHandleUp(event: PointerEvent) {
-  if (dragPointer !== event.pointerId) return
-  const from = dragFrom.value
-  const to = insertIndex.value
-  const moved = dragMoved.value
-  cancelDrag()
-  if (moved) reorder(from, to)
-}
-
-function onHandleCancel() {
-  cancelDrag()
-}
-
-function onHandleKey(event: KeyboardEvent) {
-  if (event.key === 'Escape' && dragFrom.value >= 0) {
-    event.preventDefault()
-    cancelDrag()
-  }
 }
 
 async function download() {
@@ -493,20 +424,7 @@ watch(loaded, async (value) => {
   bindStage()
 })
 
-watch(selectedId, async (id) => {
-  if (!id) return
-  await nextTick()
-  document.querySelector<HTMLElement>('.pdf-page-row.selected')?.scrollIntoView({
-    block: 'nearest',
-    inline: 'nearest',
-  })
-})
-
-onMounted(() => {
-  window.addEventListener('keydown', onHandleKey)
-})
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onHandleKey)
   observer?.disconnect()
   resetWorkspace(true)
 })
@@ -550,7 +468,7 @@ onBeforeUnmount(() => {
     <template #queue-actions>
       <button
         v-if="!atMax"
-        class="pdf-add-btn"
+        class="image-list-add"
         type="button"
         data-pick="tool"
       >
@@ -560,83 +478,20 @@ onBeforeUnmount(() => {
       <span v-else class="soft">{{ PDF_COPY.maxPages }}</span>
     </template>
     <template #queue>
-      <p class="visually-hidden" aria-live="polite">{{ liveMessage }}</p>
-      <div
-        v-for="(item, index) in items"
-        :key="item.id"
-        class="item pdf-page-row"
-        :class="{
-          selected: item.id === selectedId,
-          dragging: item.id === dragId,
-          'drop-before': dragMoved && insertIndex === index && dragFrom !== index,
-          'is-solo': items.length === 1,
-        }"
-        :aria-current="item.id === selectedId ? 'true' : undefined"
-      >
-        <button
-          v-if="items.length > 1"
-          type="button"
-          class="pdf-drag"
-          :aria-label="actionName('Reorder', index, item.file.name)"
-          @pointerdown="onHandleDown($event, item.id, index)"
-          @pointermove="onHandleMove"
-          @pointerup="onHandleUp"
-          @pointercancel="onHandleCancel"
-        >
-          <SiteIcon name="grip" />
-        </button>
-        <button
-          type="button"
-          class="pdf-page-select"
-          :aria-label="actionName('Preview', index, item.file.name)"
-          :aria-pressed="item.id === selectedId"
-          @click="selectPage(item.id)"
-        >
-          <span class="pdf-page-num">{{ index + 1 }}</span>
-          <span class="pdf-page-thumb">
-            <img v-if="item.thumbUrl && !item.error" :src="item.thumbUrl" alt="">
-          </span>
-          <span class="pdf-page-copy">
-            <span class="pdf-page-name" :title="item.file.name">{{ item.file.name }}</span>
-            <span v-if="item.width && item.height && !item.error" class="pdf-page-dims">{{ item.width }} × {{ item.height }} px</span>
-          </span>
-        </button>
-        <div class="pdf-page-actions">
-          <template v-if="items.length > 1">
-            <button
-              type="button"
-              class="pdf-icon-btn pdf-move"
-              :disabled="index === 0"
-              :aria-label="'Move page ' + (index + 1) + ' up, ' + item.file.name"
-              title="Move up"
-              @click.stop="move(index, -1)"
-            >
-              <SiteIcon name="up" />
-            </button>
-            <button
-              type="button"
-              class="pdf-icon-btn pdf-move"
-              :disabled="index === items.length - 1"
-              :aria-label="'Move page ' + (index + 1) + ' down, ' + item.file.name"
-              title="Move down"
-              @click.stop="move(index, 1)"
-            >
-              <SiteIcon name="down" />
-            </button>
-          </template>
-          <button
-            type="button"
-            class="pdf-icon-btn pdf-remove"
-            :data-remove="item.id"
-            :aria-label="actionName('Remove', index, item.file.name)"
-            title="Remove"
-            @click.stop="removeItem(item.id)"
-          >
-            <SiteIcon name="x" />
-          </button>
-        </div>
-        <p v-if="item.error" class="error">{{ itemError(item) }}</p>
-      </div>
+      <ImageList
+        :items="listItems"
+        :active-id="selectedId"
+        :disabled="state === 'processing'"
+        numbered
+        reorderable
+        removable
+        item-noun="page"
+        :live-message="liveMessage"
+        @select="selectPage"
+        @remove="removeItem"
+        @move="movePage"
+        @reorder="reorderPages"
+      />
     </template>
     <label>
       Page size

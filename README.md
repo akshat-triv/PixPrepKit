@@ -84,6 +84,7 @@ GitHub Actions runs `npm run verify` and a high-severity dependency audit on pus
 | Path | Contents |
 |---|---|
 | `app/` | Vue pages, components, composables, and image-processing libraries |
+| `app/components/ImageList.vue` | Shared selected-image rows, actions and optional reordering. See `docs/IMAGE-LIST.md`. |
 | `app/config/tools.json` | Stable tool order, names, and routes |
 | `public/assets/` | Logo, tool icons, sample photos, local fonts, and Open Graph image |
 | `tests/unit/` | Unit tests |

@@ -11,6 +11,7 @@ import {
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import { queueItemToListItem } from '~/lib/image-list'
 
 const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
@@ -39,7 +40,7 @@ const paperTol = ref(18)
 const strokes = ref<{ x: number; y: number }[][]>([])
 const drawing = ref(false)
 const dragging = ref(false)
-const previewIndex = ref(0)
+const selectedId = ref('')
 const results = ref<{ id: string; name: string; blob: Blob; format: StillFormat }[]>([])
 const loaded = computed(() => items.value.length > 0 && state.value !== 'idle')
 const primaryLabel = computed(() => {
@@ -47,8 +48,9 @@ const primaryLabel = computed(() => {
   if (results.value.length > 1) return 'Download all (' + results.value.length + ')'
   return 'Download'
 })
-const current = computed(() => items.value[previewIndex.value] || items.value[0])
+const current = computed(() => items.value.find((item) => item.id === selectedId.value) || items.value[0])
 const summary = computed(() => (current.value?.width ? current.value.width + ' × ' + current.value.height + ' px' : ''))
+const listItems = computed(() => items.value.map((item) => queueItemToListItem(item)))
 const presets = [
   { x: 0, y: 0, name: 'Top left' },
   { x: 0.5, y: 0, name: 'Top center' },
@@ -168,7 +170,7 @@ async function load(files: File[]) {
   try {
     await replace(files, job.signal)
     if (!stillCurrent(id)) return
-    previewIndex.value = 0
+    selectedId.value = items.value[0]?.id || ''
     await nextTick()
     await refresh()
     selected()
@@ -196,7 +198,7 @@ function reset() {
   releaseCleaned()
   strokes.value = []
   typed.value = ''
-  previewIndex.value = 0
+  selectedId.value = ''
   results.value = []
   downloadError.value = ''
   clear()
@@ -341,7 +343,7 @@ watch(
   { immediate: true },
 )
 watch(
-  [tab, markMode, signMode, caption, typed, ink, opacity, scale, margin, thickness, cleanup, paperTol, previewIndex, () => anchor.x, () => anchor.y, format],
+  [tab, markMode, signMode, caption, typed, ink, opacity, scale, margin, thickness, cleanup, paperTol, selectedId, () => anchor.x, () => anchor.y, format],
   () => {
     releaseCleaned()
     results.value = []
@@ -386,29 +388,33 @@ onBeforeUnmount(reset)
       />
     </template>
     <template #queue>
-      <button
-        v-for="(item, index) in items"
-        :key="item.id"
-        type="button"
-        class="text-btn"
-        :aria-pressed="previewIndex === index"
-        @click="previewIndex = index"
+      <ImageList
+        :items="listItems"
+        :active-id="selectedId"
+        :disabled="state === 'processing' || downloadBusy"
+        numbered
+        item-noun="image"
+        :name-in-label="false"
+        @select="selectedId = $event"
       >
-        Preview image {{ index + 1 }}
-      </button>
-      <div v-for="row in results" :key="row.id" class="result">
-        <div class="result-actions">
-          <button
-            type="button"
-            class="text-btn"
-            :aria-label="'Download ' + outputName(row.name)"
-            @click="downloadOutputs([{ blob: row.blob, name: outputName(row.name) }], ARCHIVE_NAMES.watermarked)"
-          >
-            Download
-          </button>
-        </div>
-      </div>
-      <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
+        <template #result="{ item }">
+          <div v-if="results.find((row) => row.id === item.id)" class="result">
+            <div class="result-actions">
+              <button
+                type="button"
+                class="text-btn"
+                :aria-label="'Download ' + outputName(results.find((row) => row.id === item.id)!.name)"
+                @click="downloadOutputs([{ blob: results.find((row) => row.id === item.id)!.blob, name: outputName(results.find((row) => row.id === item.id)!.name) }], ARCHIVE_NAMES.watermarked)"
+              >
+                Download
+              </button>
+            </div>
+          </div>
+        </template>
+        <template #after>
+          <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
+        </template>
+      </ImageList>
     </template>
     <div class="field-row">
       <button type="button" class="secondary" :aria-pressed="tab === 'watermark'" @click="tab = 'watermark'">Watermark</button>

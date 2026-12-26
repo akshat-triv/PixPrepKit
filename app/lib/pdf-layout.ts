@@ -1,6 +1,9 @@
 /** Shared Image to PDF defaults, layout, margin validation and copy. */
 import { convertFriendlyUploadError } from './convert'
+import { countLabel } from './image-list'
 import { pageBox, type Size } from './image-math'
+
+export { countLabel }
 
 export const PDF_MAX_PAGES = 20
 
@@ -38,10 +41,6 @@ export type MarginParse =
   | { ok: false; empty: boolean; message: string }
 
 const MARGIN_NUMBER = /^-?(?:\d+\.?\d*|\.\d+)$/
-
-export function countLabel(count: number, singular: string, plural = singular + 's') {
-  return count + ' ' + (count === 1 ? singular : plural)
-}
 
 export function paperLabel(paper: PdfPaper) {
   if (paper === 'letter') return 'US Letter'

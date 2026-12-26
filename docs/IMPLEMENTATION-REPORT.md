@@ -27,6 +27,7 @@
 - Crop Image now uses a visual selection overlay with drag, resize and draw interactions, locked aspect ratios, rotation/flip that keep the selected region, Reset crop, Start over defaults and undo/redo. Export still uses the decoded original after orientation and user transforms. `npm run verify` on 26 December 2026: 78 unit tests and 108 Chromium tests passed.
 - Image to PDF now restores A4, Auto and 10 mm on Start over, invalidates a generated PDF after document changes, hides ineffective orientation controls in Fit image mode, validates margins before download, and shows a live white page preview. Preview and export share `pdfPageLayout`. Users can append images up to 20 pages and reorder with drag or Move up/down. `npm run verify` on 26 December 2026: 81 unit tests and 115 Chromium tests passed.
 - Image to PDF page rows now reserve equal Move up and Move down slots so first, middle and last pages keep the same gaps, button widths and Remove alignment. `npm run verify` on 26 December 2026: 81 unit tests and 116 Chromium tests passed.
+- Selected-image rows now use the shared `ImageList` on Image to PDF, Compress, Resize, Convert, Combine and Sign & Watermark. Crop and Remove Background stay single-image editors. `npm run verify` on 26 December 2026: 86 unit tests and 119 Chromium tests passed.
 
 ## What remains incomplete
 

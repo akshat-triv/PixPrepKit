@@ -11,6 +11,7 @@ import {
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import { queueItemToListItem } from '~/lib/image-list'
 import {
   AREA_LIMIT,
   canReuseOriginal,
@@ -92,6 +93,14 @@ const summary = computed(() => {
   return (items.value.length > 1 ? items.value.length + ' images' : formatByteSize(item.file.size) + ' original') +
     (item.width ? ' · ' + item.width + ' × ' + item.height + ' px' : '')
 })
+const listItems = computed(() =>
+  items.value.map((item) =>
+    queueItemToListItem(item, {
+      error: item.error ? 'This image is damaged or cannot be opened.' : undefined,
+      sizeLabel: formatByteSize(item.file.size),
+    }),
+  ),
+)
 const settingsKey = computed(() =>
   JSON.stringify({
     mode: mode.value,
@@ -237,6 +246,10 @@ const downloadHint = computed(() => {
 
 function rowById(id: string) {
   return results.value.find((row) => row.id === id)
+}
+
+function queueItem(id: string) {
+  return items.value.find((item) => item.id === id)
 }
 
 function formatLabel(format?: StillFormat) {
@@ -672,66 +685,51 @@ onBeforeUnmount(() => {
       <canvas id="preview" ref="preview" class="checker" aria-label="Image preview" />
     </template>
     <template #queue>
-      <div
-        v-for="item in items"
-        :key="item.id"
-        class="item compress-card"
-        :class="{ selected: item.id === selectedId }"
-        :aria-current="item.id === selectedId ? 'true' : undefined"
+      <ImageList
+        :items="listItems"
+        :active-id="selectedId"
+        :disabled="state === 'processing' || downloadBusy"
+        removable
+        @select="(id) => { const item = items.find((entry) => entry.id === id); if (item) void showPreview(item) }"
+        @remove="removeItem"
       >
-        <div class="compress-card-head">
-          <img v-if="item.thumbUrl" :src="item.thumbUrl" alt="">
-          <span :title="item.file.name">{{ item.file.name }}</span>
-          <button
-            v-if="!item.error"
-            type="button"
-            class="text-btn"
-            :aria-label="'Preview ' + item.file.name"
-            @click="showPreview(item)"
-          >
-            Preview
-          </button>
-          <button
-            type="button"
-            class="text-btn"
-            :aria-label="'Remove ' + item.file.name"
-            @click="removeItem(item.id)"
-          >
-            Remove
-          </button>
-        </div>
-        <p v-if="item.error" class="error">This image is damaged or cannot be opened.</p>
-        <p v-else-if="item.width" class="result-line">
-          {{ item.width }} × {{ item.height }} → {{ plannedLabel(item) }}
-        </p>
-        <p v-if="!item.error && planFor(item).message && !planFor(item).ok" class="soft">{{ planFor(item).message }}</p>
-        <div v-if="rowById(item.id)" class="result">
-          <template v-if="rowById(item.id)?.error">{{ rowById(item.id)?.error }}</template>
-          <template v-else>
-            <p class="result-line">
-              {{ rowById(item.id)?.before }} → {{ rowById(item.id)?.after }} px
-              · {{ formatLabel(rowById(item.id)?.format) }}
-              · {{ formatByteSize(rowById(item.id)?.blob?.size || 0) }}
-              · {{ rowById(item.id)?.unchanged ? 'Unchanged' : 'Resized' }}
-            </p>
-            <p v-if="rowById(item.id)?.note" class="soft">{{ rowById(item.id)?.note }}</p>
-            <p v-if="rowById(item.id)?.reused" class="soft">Original metadata may remain.</p>
-            <div class="result-actions">
-              <button
-                type="button"
-                class="text-btn"
-                :aria-label="'Download ' + outputName(rowById(item.id)!)"
-                @click="saveRow(rowById(item.id)!)"
-              >
-                Download
-              </button>
-            </div>
-          </template>
-        </div>
-      </div>
-      <p v-if="downloadHint" class="soft">{{ downloadHint }}</p>
-      <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
-      <button v-if="downloadError" type="button" class="text-btn" @click="submit">Retry download</button>
+        <template #result="{ item }">
+          <p v-if="!item.error && queueItem(item.id)?.width" class="result-line">
+            {{ queueItem(item.id)?.width }} × {{ queueItem(item.id)?.height }} → {{ plannedLabel(queueItem(item.id)!) }}
+          </p>
+          <p v-if="!item.error && queueItem(item.id) && planFor(queueItem(item.id)!).message && !planFor(queueItem(item.id)!).ok" class="soft">
+            {{ planFor(queueItem(item.id)!).message }}
+          </p>
+          <div v-if="!item.error && rowById(item.id)" class="result">
+            <template v-if="rowById(item.id)?.error">{{ rowById(item.id)?.error }}</template>
+            <template v-else>
+              <p class="result-line">
+                {{ rowById(item.id)?.before }} → {{ rowById(item.id)?.after }} px
+                · {{ formatLabel(rowById(item.id)?.format) }}
+                · {{ formatByteSize(rowById(item.id)?.blob?.size || 0) }}
+                · {{ rowById(item.id)?.unchanged ? 'Unchanged' : 'Resized' }}
+              </p>
+              <p v-if="rowById(item.id)?.note" class="soft">{{ rowById(item.id)?.note }}</p>
+              <p v-if="rowById(item.id)?.reused" class="soft">Original metadata may remain.</p>
+              <div class="result-actions">
+                <button
+                  type="button"
+                  class="text-btn"
+                  :aria-label="'Download ' + outputName(rowById(item.id)!)"
+                  @click="saveRow(rowById(item.id)!)"
+                >
+                  Download
+                </button>
+              </div>
+            </template>
+          </div>
+        </template>
+        <template #after>
+          <p v-if="downloadHint" class="soft">{{ downloadHint }}</p>
+          <p v-if="downloadError" class="error" role="alert">{{ downloadError }}</p>
+          <button v-if="downloadError" type="button" class="text-btn" @click="submit">Retry download</button>
+        </template>
+      </ImageList>
     </template>
     <RadioInput v-model="mode" name="mode" value="pixels">Pixels</RadioInput>
     <RadioInput v-model="mode" name="mode" value="percent">Percentage</RadioInput>
