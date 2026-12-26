@@ -100,7 +100,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         icon: 'ratio',
         title: 'Aspect ratio',
-        body: 'Keep aspect ratio to avoid stretching faces or logos. Stretching is available for a single image, or for a batch when you turn on Stretch to exact size. Enlargement stays off unless you allow it.',
+        body: 'Keep aspect ratio to avoid stretching faces or logos. A batch fits each image inside the size you enter, unless you choose Stretch to exact size. Enlargement stays off unless you allow it.',
       },
     ],
     faqs: [
@@ -119,7 +119,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'How does batch resizing work?',
         a: [
-          text('Each image is fitted inside the width and height you enter, unless you choose Stretch to exact size. That keeps mixed portrait and landscape photos from being distorted. Percentage mode scales every image by the same amount.'),
+          text('Each image is fitted inside the width and height you enter, unless you choose Stretch to exact size. That keeps mixed portrait and landscape photos from being distorted. Percentage mode scales every image by the same amount. One result downloads directly; several results download as pixprepkit-resized.zip.'),
         ],
       },
       {
@@ -180,7 +180,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'Does converting change the image size in pixels?',
         a: [
-          text('No. Conversion keeps the width and height. If you also need different dimensions, use '),
+          text('No. Conversion keeps the width and height. One converted file downloads directly; several files download as pixprepkit-converted.zip. If you also need different dimensions, use '),
           link('Resize Image', '/resize-image'),
           text(' before or after converting.'),
         ],
@@ -430,7 +430,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'Will the watermark stay visible on every photo?',
         a: [
-          text('The same size, opacity and position are applied to each image in the batch. Preview another image in the list if some photos are much lighter or darker than the first.'),
+          text('The same size, opacity and position are applied to each image in the batch. Preview another image in the list if some photos are much lighter or darker than the first. One result downloads directly; several results download as pixprepkit-watermarked.zip.'),
         ],
       },
       {

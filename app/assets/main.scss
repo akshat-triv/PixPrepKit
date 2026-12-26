@@ -1277,6 +1277,31 @@ h2[tabindex='-1']:focus {
   font-weight: 700;
   padding: 0;
 }
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.preset-row .text-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.preset-row .text-btn[aria-pressed='true'] {
+  background: var(--hover);
+}
+.controls .error,
+#queue .error,
+p.error {
+  color: #c8421c;
+  margin: 0;
+}
+[data-theme='dark'] .controls .error,
+[data-theme='dark'] #queue .error,
+[data-theme='dark'] p.error {
+  color: #ffa184;
+}
 .action-row span,
 .item span {
   overflow: hidden;
