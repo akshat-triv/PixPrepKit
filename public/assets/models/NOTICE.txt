@@ -1,0 +1,18 @@
+PixPrepKit Background Removal Model & Runtime Notice
+====================================================
+
+1. U²-NetP (u2netp-v1.onnx)
+   - Source: U²-Net: Going Deeper with Nested U-Structure for Salient Object Detection
+     Xuebin Qin et al., Pattern Recognition 2020
+     https://github.com/xuebinqin/U-2-Net
+   - ONNX export: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+   - License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+   - Commercial use and redistribution: Permitted under Apache-2.0 with attribution.
+   - Input: 320x320 RGB float32 NCHW, ImageNet mean/std normalized.
+   - Size: ~4.4 MiB (4,574,861 bytes).
+
+2. ONNX Runtime Web (onnxruntime-web 1.21.0)
+   - Source: Microsoft ONNX Runtime (https://github.com/microsoft/onnxruntime)
+   - License: MIT License
+   - Execution provider: WebAssembly (single-threaded, numThreads = 1)
+   - Assets: ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm (~12 MiB)
