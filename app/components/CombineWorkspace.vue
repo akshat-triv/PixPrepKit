@@ -104,7 +104,7 @@ watch(() => [props.composition?.w, props.composition?.h], () => nextTick(measure
 defineExpose({ canvas, measure })
 </script>
 <template>
-  <div ref="stage" class="combine-stage">
+  <div ref="stage" class="crop-stage combine-stage">
     <div
       class="combine-frame"
       :class="{ alpha, interacting: Boolean(dropId) }"
@@ -143,6 +143,5 @@ defineExpose({ canvas, measure })
         />
       </div>
     </div>
-    <p v-if="composition" class="soft combine-size">{{ composition.w }} × {{ composition.h }} px</p>
   </div>
 </template>
