@@ -1557,6 +1557,49 @@ p.error {
   flex: 1;
   min-width: 0;
 }
+.item.convert-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.item.convert-card.selected {
+  background: var(--hover);
+  margin: 0 -8px;
+  padding: 10px 8px;
+  border-radius: 10px;
+}
+.convert-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.convert-card-head span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.convert-meta {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.item .convert-remove {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+.item .convert-remove:disabled,
+.item .text-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.53;
+}
+.controls input[type='color']:disabled {
+  cursor: not-allowed;
+  opacity: 0.53;
+}
 .skip-summary {
   display: grid;
   gap: 8px;
@@ -1663,6 +1706,12 @@ p.error {
   }
   .item button {
     padding: 7px;
+  }
+  .convert-card-head {
+    flex-wrap: wrap;
+  }
+  .item .convert-remove {
+    padding: 0;
   }
 }
 
