@@ -193,6 +193,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', measure)
   if (drag && canvas.value?.hasPointerCapture(drag.pointerId)) canvas.value.releasePointerCapture(drag.pointerId)
   drag = undefined
+  if (canvas.value) canvas.value.width = 0
 })
 watch(() => [props.image.width, props.image.height], () => nextTick(measure))
 
