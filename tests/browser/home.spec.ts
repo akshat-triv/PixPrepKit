@@ -78,6 +78,7 @@ test('chosen file reaches resize once without upload', async ({ page }) => {
 })
 for (const t of tools) {
   test(t.slug + ' opens, exports and resets', async ({ page }) => {
+    if (t.slug === 'compress-image') test.setTimeout(120_000)
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.goto('/')
@@ -85,8 +86,13 @@ for (const t of tools) {
     await expect(page).toHaveURL('/' + t.slug + '/')
     await page.reload()
     await page.getByRole('button', { name: /Try .*sample/ }).click()
+    if (t.slug === 'compress-image') {
+      await page.getByRole('button', { name: /^Compress/ }).click()
+      await expect(page.locator('.result').first()).toBeVisible({ timeout: 90_000 })
+    }
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download', exact: true }).click()
+    if (t.slug === 'compress-image') await page.locator('form.controls button.primary').click()
+    else await page.getByRole('button', { name: 'Download', exact: true }).click()
     const file = await download
     expect(await file.failure()).toBeNull()
     const buffer = await (await import('node:fs/promises')).readFile(await file.path())

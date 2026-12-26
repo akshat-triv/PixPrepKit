@@ -1234,6 +1234,44 @@ h2[tabindex='-1']:focus {
   line-height: 1.44;
   letter-spacing: -0.018em;
 }
+.result {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 0;
+}
+.result-line,
+.result p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.result-actions,
+.preview-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.result-actions .text-btn,
+.preview-toggle .text-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.preview-toggle .text-btn[aria-pressed='true'] {
+  background: var(--hover);
+}
+.png-options {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.png-options legend {
+  font-weight: 700;
+  padding: 0;
+}
 .action-row span,
 .item span {
   overflow: hidden;

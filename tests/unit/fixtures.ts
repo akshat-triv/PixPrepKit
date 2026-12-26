@@ -43,6 +43,120 @@ export function pngBytes(width = 2, height = 2, options: { alpha?: boolean; anim
   return options.truncate ? full.subarray(0, 20) : full
 }
 
+export function pngHiddenRgbBytes() {
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(3, 0)
+  ihdr.writeUInt32BE(1, 4)
+  ihdr[8] = 8
+  ihdr[9] = 6
+  const row = Buffer.from([0, 11, 22, 33, 0, 44, 55, 66, 128, 77, 88, 99, 255])
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(row)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+export function png16Bytes(width = 4, height = 4) {
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 16
+  ihdr[9] = 6
+  const rows = []
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(1 + width * 8)
+    for (let x = 0; x < width; x++) {
+      const i = 1 + x * 8
+      row.writeUInt16BE(1000 + x * 100, i)
+      row.writeUInt16BE(2000 + y * 100, i + 2)
+      row.writeUInt16BE(3000, i + 4)
+      row.writeUInt16BE(40000, i + 6)
+    }
+    rows.push(row)
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(Buffer.concat(rows))),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+export function pngIccBytes() {
+  const base = pngBytes(8, 8)
+  const profile = deflateSync(Buffer.from('pixprep-test-profile'))
+  const name = Buffer.from('demo\0\0')
+  return Buffer.concat([
+    base.subarray(0, 33),
+    pngChunk('iCCP', Buffer.concat([name, profile])),
+    base.subarray(33),
+  ])
+}
+
+export function weakCoverPng(width = 1672, height = 941) {
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  const rows = []
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(1 + width * 3)
+    for (let x = 0; x < width; x++) {
+      const i = 1 + x * 3
+      row[i] = Math.round(40 + 180 * (x / width) + 20 * Math.sin(y / 18))
+      row[i + 1] = Math.round(30 + 160 * (y / height) + 15 * Math.cos(x / 22))
+      row[i + 2] = Math.round(80 + 90 * Math.sin((x + y) / 40))
+      if (y > 80 && y < 140 && x > 70 && x < 520) {
+        row[i] = 250
+        row[i + 1] = 250
+        row[i + 2] = 250
+      }
+    }
+    rows.push(row)
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(Buffer.concat(rows), { level: 1 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+export function paletteFriendlyPng(width = 640, height = 400) {
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  const colors = [
+    [20, 40, 80],
+    [220, 70, 50],
+    [240, 210, 70],
+    [40, 160, 120],
+  ]
+  const rows = []
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(1 + width * 3)
+    for (let x = 0; x < width; x++) {
+      const color = colors[(Math.floor(x / 40) + Math.floor(y / 40)) % colors.length]!
+      const i = 1 + x * 3
+      row[i] = color[0]!
+      row[i + 1] = color[1]!
+      row[i + 2] = color[2]!
+    }
+    rows.push(row)
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(Buffer.concat(rows), { level: 0 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
 export function jpegHeader(width = 400, height = 200, orientation = 1) {
   const sof = Buffer.from([
     0xff, 0xc0, 0x00, 0x11, 0x08, (height >> 8) & 0xff, height & 0xff, (width >> 8) & 0xff, width & 0xff, 0x03, 0x01,
