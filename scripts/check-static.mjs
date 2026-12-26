@@ -12,8 +12,21 @@ assert.equal(png.readUInt32BE(16), 1200, 'og.png width')
 assert.equal(png.readUInt32BE(20), 630, 'og.png height')
 assert(existsSync(root + 'assets/og.png'))
 assert(existsSync(root + 'apple-touch-icon.png'))
+assert(existsSync(root + 'favicon.ico'))
+assert(existsSync(root + 'favicon-96x96.png'))
 assert(existsSync(root + 'assets/favicon-32.png'))
 assert(existsSync(root + 'assets/icon-192.png'))
+assert(existsSync(root + 'assets/mark.svg'))
+const ico = readFileSync(root + 'favicon.ico')
+assert.equal(ico.readUInt16LE(0), 0)
+assert.equal(ico.readUInt16LE(2), 1)
+assert.equal(ico.readUInt16LE(4), 3, 'favicon.ico image count')
+const icoSizes = [0, 1, 2].map((i) => ico[6 + i * 16] || 256)
+assert.deepEqual(icoSizes, [16, 32, 48], 'favicon.ico sizes')
+const faviconPng = readFileSync(root + 'favicon-96x96.png')
+assert.equal(faviconPng.subarray(1, 4).toString('ascii'), 'PNG')
+assert.equal(faviconPng.readUInt32BE(16), 96, 'favicon-96x96.png width')
+assert.equal(faviconPng.readUInt32BE(20), 96, 'favicon-96x96.png height')
 const pagePaths = new Set(['/', ...tools.map((t) => '/' + t.slug), '/privacy-policy', '/terms-of-use'])
 function assertInternalPageHrefs(html, slug) {
   for (const [, href] of html.matchAll(/\shref="([^"]+)"/g)) {
@@ -40,6 +53,13 @@ for (const slug of routes) {
   assert.match(html, /property="og:image:width" content="1200"/)
   assert.match(html, /property="og:image:height" content="630"/)
   assert.match(html, /\/og\.png/)
+  assert.match(html, /<link (?=[^>]*rel="icon")(?=[^>]*href="\/favicon\.ico")(?=[^>]*type="image\/x-icon")(?=[^>]*sizes="16x16 32x32 48x48")[^>]*>/)
+  assert.match(html, /<link (?=[^>]*rel="icon")(?=[^>]*href="\/favicon-96x96\.png")(?=[^>]*type="image\/png")(?=[^>]*sizes="96x96")[^>]*>/)
+  assert.match(html, /<link (?=[^>]*rel="icon")(?=[^>]*href="\/assets\/mark\.svg")(?=[^>]*type="image\/svg\+xml")[^>]*>/)
+  assert.match(html, /<link (?=[^>]*rel="apple-touch-icon")(?=[^>]*href="\/apple-touch-icon\.png")(?=[^>]*type="image\/png")(?=[^>]*sizes="180x180")[^>]*>/)
+  assert.equal((html.match(/<link [^>]*rel="(?:shortcut )?icon"/g) || []).length, 3, slug + ' icon links')
+  assert.equal((html.match(/<link [^>]*rel="apple-touch-icon"/g) || []).length, 1, slug + ' apple-touch-icon')
+  assert.doesNotMatch(html, /favicon-32\.png/)
   assert.doesNotMatch(html, /<script [^>]*src="https?:/)
   const title = html.match(/<title[^>]*>([^<]+)<\/title>/)?.[1]
   assert(title && !titles.has(title), 'Title for /' + slug)
@@ -49,6 +69,9 @@ for (const slug of routes) {
   assert(description && !descriptions.has(description), 'Description for /' + slug)
   descriptions.add(description)
   for (const [, asset] of html.matchAll(/(?:href|src)="(\/(?:_nuxt|assets)\/[^?#"]+)/g)) {
+    assert(existsSync(root + asset.slice(1)), 'Missing ' + asset)
+  }
+  for (const [, asset] of html.matchAll(/(?:href|src)="(\/(?:favicon\.ico|favicon-96x96\.png|apple-touch-icon\.png))"/g)) {
     assert(existsSync(root + asset.slice(1)), 'Missing ' + asset)
   }
   assertInternalPageHrefs(html, slug)
