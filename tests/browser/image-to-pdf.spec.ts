@@ -254,7 +254,7 @@ test('images can be appended, limited and kept when the picker is unused', async
   await expect(page.locator('.pdf-preview-caption')).toContainText('Page 1 of 2')
   await page.locator('input[type=file]').setInputFiles(extras)
   await expect(page.locator('.item')).toHaveCount(20)
-  await expect(page.getByRole('button', { name: '+ Add images' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add images' })).toHaveCount(0)
   await expect(page.getByText('You can add up to 20 images.')).toBeVisible()
   await page.locator('input[type=file]').setInputFiles({
     name: 'overflow.png',
@@ -264,7 +264,42 @@ test('images can be appended, limited and kept when the picker is unused', async
   await expect(page.locator('#notice')).toContainText('You can add up to 20 images.')
   await expect(page.locator('.item')).toHaveCount(20)
   await page.getByRole('button', { name: 'Remove page 20, extra-17.png' }).click()
-  await expect(page.getByRole('button', { name: '+ Add images' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add images' })).toBeVisible()
+})
+
+test('page rows keep the same height and remove alignment', async ({ page }) => {
+  await openPdf(page)
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'a.png', mimeType: 'image/png', buffer: await solid(page, '#ff0000', 40, 20) },
+    { name: 'b.png', mimeType: 'image/png', buffer: await solid(page, '#00ff00', 30, 50) },
+    { name: 'c.png', mimeType: 'image/png', buffer: await solid(page, '#0000ff', 20, 20) },
+  ])
+  await expect(page.locator('.pdf-page-row')).toHaveCount(3)
+  await expect(page.getByRole('button', { name: 'Move page 1 up, a.png' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Move page 1 down, a.png' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Move page 3 up, c.png' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Move page 3 down, c.png' })).toBeDisabled()
+  await expect(page.locator('.pdf-page-dims').first()).toHaveText('40 × 20 px')
+  const rows = page.locator('.pdf-page-row')
+  const heights = await rows.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
+  const removeX = await page.locator('.pdf-remove').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().x))
+  expect(Math.max(...removeX) - Math.min(...removeX)).toBeLessThanOrEqual(1)
+  const moveWidths = await page.locator('.pdf-move').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width))
+  expect(Math.max(...moveWidths) - Math.min(...moveWidths)).toBeLessThanOrEqual(1)
+  const clusterWidths = await page.locator('.pdf-page-actions').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width))
+  expect(Math.max(...clusterWidths) - Math.min(...clusterWidths)).toBeLessThanOrEqual(1)
+  const numX = await page.locator('.pdf-page-num').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().x))
+  expect(Math.max(...numX) - Math.min(...numX)).toBeLessThanOrEqual(1)
+  const thumbX = await page.locator('.pdf-page-thumb').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().x))
+  expect(Math.max(...thumbX) - Math.min(...thumbX)).toBeLessThanOrEqual(1)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await expect(page.locator('.pdf-page-row')).toHaveCount(3)
+  const phoneHeights = await rows.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
+  expect(Math.max(...phoneHeights) - Math.min(...phoneHeights)).toBeLessThanOrEqual(1)
+  const phoneRemoveX = await page.locator('.pdf-remove').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().x))
+  expect(Math.max(...phoneRemoveX) - Math.min(...phoneRemoveX)).toBeLessThanOrEqual(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 })
 
 test('page list reorders by buttons and pointer drag without losing the active page', async ({ page }) => {

@@ -359,6 +359,7 @@ function cancelDrag() {
   insertIndex.value = -1
   dragMoved.value = false
   dragPointer = -1
+  document.body.classList.remove('pdf-reordering')
 }
 
 function onHandleDown(event: PointerEvent, id: string, index: number) {
@@ -370,6 +371,18 @@ function onHandleDown(event: PointerEvent, id: string, index: number) {
   dragFrom.value = index
   insertIndex.value = index
   dragMoved.value = false
+  document.body.classList.add('pdf-reordering')
+}
+
+function autoScrollDrag(y: number) {
+  const queue = document.getElementById('queue')
+  if (queue && queue.scrollHeight > queue.clientHeight + 1) {
+    const box = queue.getBoundingClientRect()
+    if (y < box.top + 40) queue.scrollTop -= 18
+    else if (y > box.bottom - 40) queue.scrollTop += 18
+  }
+  if (y < 56) window.scrollBy(0, -16)
+  else if (y > window.innerHeight - 56) window.scrollBy(0, 16)
 }
 
 function onHandleMove(event: PointerEvent) {
@@ -377,8 +390,7 @@ function onHandleMove(event: PointerEvent) {
   const next = rowFromPoint(event.clientY)
   if (next !== insertIndex.value) dragMoved.value = true
   insertIndex.value = next
-  if (event.clientY < 56) window.scrollBy(0, -16)
-  else if (event.clientY > window.innerHeight - 56) window.scrollBy(0, 16)
+  autoScrollDrag(event.clientY)
 }
 
 function onHandleUp(event: PointerEvent) {
@@ -481,6 +493,15 @@ watch(loaded, async (value) => {
   bindStage()
 })
 
+watch(selectedId, async (id) => {
+  if (!id) return
+  await nextTick()
+  document.querySelector<HTMLElement>('.pdf-page-row.selected')?.scrollIntoView({
+    block: 'nearest',
+    inline: 'nearest',
+  })
+})
+
 onMounted(() => {
   window.addEventListener('keydown', onHandleKey)
 })
@@ -529,11 +550,12 @@ onBeforeUnmount(() => {
     <template #queue-actions>
       <button
         v-if="!atMax"
-        class="text-btn"
+        class="pdf-add-btn"
         type="button"
         data-pick="tool"
       >
-        + Add images
+        <SiteIcon name="plus" />
+        Add images
       </button>
       <span v-else class="soft">{{ PDF_COPY.maxPages }}</span>
     </template>
@@ -547,10 +569,12 @@ onBeforeUnmount(() => {
           selected: item.id === selectedId,
           dragging: item.id === dragId,
           'drop-before': dragMoved && insertIndex === index && dragFrom !== index,
+          'is-solo': items.length === 1,
         }"
         :aria-current="item.id === selectedId ? 'true' : undefined"
       >
         <button
+          v-if="items.length > 1"
           type="button"
           class="pdf-drag"
           :aria-label="actionName('Reorder', index, item.file.name)"
@@ -559,7 +583,7 @@ onBeforeUnmount(() => {
           @pointerup="onHandleUp"
           @pointercancel="onHandleCancel"
         >
-          <SiteIcon name="rows" />
+          <SiteIcon name="grip" />
         </button>
         <button
           type="button"
@@ -569,39 +593,48 @@ onBeforeUnmount(() => {
           @click="selectPage(item.id)"
         >
           <span class="pdf-page-num">{{ index + 1 }}</span>
-          <img v-if="item.thumbUrl && !item.error" :src="item.thumbUrl" alt="">
-          <span class="pdf-page-name" :title="item.file.name">{{ item.file.name }}</span>
-          <span v-if="item.width && item.height && !item.error" class="pdf-page-dims">{{ item.width }} × {{ item.height }}</span>
+          <span class="pdf-page-thumb">
+            <img v-if="item.thumbUrl && !item.error" :src="item.thumbUrl" alt="">
+          </span>
+          <span class="pdf-page-copy">
+            <span class="pdf-page-name" :title="item.file.name">{{ item.file.name }}</span>
+            <span v-if="item.width && item.height && !item.error" class="pdf-page-dims">{{ item.width }} × {{ item.height }} px</span>
+          </span>
         </button>
-        <div class="pdf-moves">
+        <div class="pdf-page-actions">
+          <template v-if="items.length > 1">
+            <button
+              type="button"
+              class="pdf-icon-btn pdf-move"
+              :disabled="index === 0"
+              :aria-label="'Move page ' + (index + 1) + ' up, ' + item.file.name"
+              title="Move up"
+              @click.stop="move(index, -1)"
+            >
+              <SiteIcon name="up" />
+            </button>
+            <button
+              type="button"
+              class="pdf-icon-btn pdf-move"
+              :disabled="index === items.length - 1"
+              :aria-label="'Move page ' + (index + 1) + ' down, ' + item.file.name"
+              title="Move down"
+              @click.stop="move(index, 1)"
+            >
+              <SiteIcon name="down" />
+            </button>
+          </template>
           <button
-            v-if="index > 0"
             type="button"
-            class="pdf-move"
-            :aria-label="'Move page ' + (index + 1) + ' up, ' + item.file.name"
-            @click.stop="move(index, -1)"
+            class="pdf-icon-btn pdf-remove"
+            :data-remove="item.id"
+            :aria-label="actionName('Remove', index, item.file.name)"
+            title="Remove"
+            @click.stop="removeItem(item.id)"
           >
-            Move up
-          </button>
-          <button
-            v-if="index < items.length - 1"
-            type="button"
-            class="pdf-move"
-            :aria-label="'Move page ' + (index + 1) + ' down, ' + item.file.name"
-            @click.stop="move(index, 1)"
-          >
-            Move down
+            <SiteIcon name="x" />
           </button>
         </div>
-        <button
-          type="button"
-          class="pdf-remove"
-          :data-remove="item.id"
-          :aria-label="actionName('Remove', index, item.file.name)"
-          @click.stop="removeItem(item.id)"
-        >
-          <SiteIcon name="x" />
-        </button>
         <p v-if="item.error" class="error">{{ itemError(item) }}</p>
       </div>
     </template>
