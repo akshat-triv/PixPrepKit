@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './ready'
+import { compressAndDownload } from './compress-flow'
 import tools from '../../app/config/tools.json' with { type: 'json' }
 
 const routes = ['/', ...tools.map((tool) => '/' + tool.slug), '/privacy-policy', '/terms-of-use']
@@ -63,8 +64,7 @@ test('tool landing guidance, faq and related cards stay visible while editing', 
   await expect(page.locator('#preview')).toBeVisible()
   await expectLandingInfo(page)
   await expect(page.locator('.faq-item').nth(1)).toHaveAttribute('open', '')
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  const download = compressAndDownload(page)
   await download
   await expect(page.locator('.result')).toBeVisible()
   await expectLandingInfo(page)

@@ -1,4 +1,5 @@
 import { test, expect } from './ready'
+import { compressAndDownload } from './compress-flow'
 import { jpegHeader, pngBytes, webpHeader } from '../unit/fixtures'
 
 test('compress rejects truncated and animated files without leaking data', async ({ page }) => {
@@ -37,9 +38,7 @@ test('compress accepts an extensionless PNG and exports verified bytes', async (
     buffer: Buffer.from(pngBytes(32, 24, { alpha: true })),
   })
   await expect(page.locator('#preview')).toBeVisible()
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download', exact: true }).click()
-  const file = await download
+  const file = await compressAndDownload(page)
   const buffer = await (await import('node:fs/promises')).readFile(await file.path())
   expect(buffer.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
   await page.getByRole('button', { name: 'Start over' }).click()

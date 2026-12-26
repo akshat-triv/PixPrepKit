@@ -1,4 +1,5 @@
 import { test, expect } from './ready'
+import { compressAndDownload } from './compress-flow'
 
 test('preview pages do not load analytics or send image data', async ({ page }) => {
   const thirdParty: string[] = []
@@ -10,9 +11,7 @@ test('preview pages do not load analytics or send image data', async ({ page }) 
   await page.goto('/compress-image')
   await page.getByRole('button', { name: /Try .*sample/ }).click()
   await expect(page.locator('#preview')).toBeVisible()
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download', exact: true }).click()
-  await download
+  await compressAndDownload(page)
   expect(thirdParty).toEqual([])
   expect(await page.locator('script[src*="umami"]').count()).toBe(0)
   await page.goto('/privacy-policy')

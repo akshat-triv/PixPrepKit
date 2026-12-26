@@ -13,6 +13,7 @@ const types = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.png': 'image/png',
+  '.wasm': 'application/wasm',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain',
   '.xml': 'application/xml',

@@ -7,8 +7,10 @@ defineProps<{
   statusError?: boolean
   busy?: boolean
   downloadDisabled?: boolean
+  primaryLabel?: string
+  cancelable?: boolean
 }>()
-const emit = defineEmits<{ sample: []; reset: []; submit: [] }>()
+const emit = defineEmits<{ sample: []; reset: []; submit: []; cancel: [] }>()
 const form = ref<HTMLFormElement>()
 
 function paintRange(input: HTMLInputElement) {
@@ -57,7 +59,15 @@ onUpdated(paintRanges)
     </div>
     <form ref="form" class="controls" @submit.prevent="emit('submit')" @input="paintRanges">
       <slot />
-      <button class="primary" type="submit" :disabled="busy || downloadDisabled">Download</button>
+      <button
+        v-if="cancelable && busy"
+        class="secondary"
+        type="button"
+        @click="emit('cancel')"
+      >
+        Cancel
+      </button>
+      <button class="primary" type="submit" :disabled="busy || downloadDisabled">{{ primaryLabel || 'Download' }}</button>
       <div id="status" role="status" :class="{ error: statusError }">{{ status }}</div>
     </form>
   </div>

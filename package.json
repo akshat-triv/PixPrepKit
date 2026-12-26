@@ -21,6 +21,9 @@
     "task": "node scripts/task.mjs"
   },
   "dependencies": {
+    "@jsquash/oxipng": "2.3.0",
+    "@lvcabral/upng": "2.4.0",
+    "fflate": "0.8.4",
     "nuxt": "4.7.1",
     "pdf-lib": "1.17.1",
     "vue": "3.5.48",

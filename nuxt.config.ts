@@ -18,6 +18,16 @@ export default defineNuxtConfig({
   modules: ['@nuxt/eslint'],
   css: ['~/assets/main.scss'],
   typescript: { strict: true },
+  hooks: {
+    'build:manifest'(manifest) {
+      for (const chunk of Object.values(manifest)) {
+        const id = `${chunk.src || ''} ${chunk.file || ''}`
+        if (/png-client|png-codec|png\.worker|png-meta|vendor\/upng|oxipng|squoosh_oxipng|\.wasm/.test(id)) {
+          chunk.prefetch = false
+        }
+      }
+    },
+  },
   experimental: {
     defaults: {
       nuxtLink: { trailingSlash: 'append' },

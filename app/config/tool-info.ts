@@ -34,7 +34,7 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         icon: 'sliders',
         title: 'Quality',
-        body: 'For photos you want to share. Start at 80% and check the detail in the preview. Lower the slider only if the file is still larger than you need.',
+        body: 'For photos you want to share. Start at 80% for JPG or WebP, or use Smart PNG compression, then check the detail in the preview.',
       },
       {
         icon: 'file',
@@ -60,19 +60,19 @@ export const toolInfo: Record<ToolSlug, ToolInfo> = {
       {
         q: 'Will compressing an image reduce its quality?',
         a: [
-          text('JPG and WebP compression is lossy, so some detail can change. PNG stays lossless. Keep the original format when you need a closer match, and compare the preview before you use the file.'),
+          text('JPG and WebP compression is lossy, so some detail can change. PNG Smart may combine similar colours, while PNG Lossless keeps every pixel unchanged. Compare the preview before you use the file.'),
         ],
       },
       {
         q: 'Does compression change image dimensions?',
         a: [
-          text('Not unless you allow smaller dimensions in maximum-size mode and the original size cannot meet the limit. Quality mode keeps the width and height as they are.'),
+          text('Not unless you allow smaller dimensions in maximum-size mode and the original size cannot meet the limit. Lossless PNG never resizes. Smaller dimensions can affect readability.'),
         ],
       },
       {
         q: 'Why is my PNG file still large after compression?',
         a: [
-          text('PNG is saved losslessly here, so reducing quality does not apply. Convert the photograph to JPG or WebP if a smaller file matters more than keeping every pixel value. Use PNG when you need sharp graphics or transparency.'),
+          text('Lossless PNG optimization keeps every pixel and may not shrink an already compact file. Smart can reduce colours, including for graphics with transparency. Choose WebP when a photographic PNG is still too large.'),
         ],
       },
       {
