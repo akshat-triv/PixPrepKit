@@ -15,7 +15,7 @@ PixPrepKit is a static Nuxt 4 site with eight image tools, a homepage, and priva
 | Convert Image | `/convert-image` | Convert still JPG, PNG, and WebP files. |
 | Crop Image | `/crop-image` | Crop, rotate, and flip to a chosen area. |
 | Image to PDF | `/image-to-pdf` | Save one or more photos as a PDF. |
-| Combine Images | `/combine-images` | Join photos side by side or vertically. |
+| Combine Images | `/combine-images` | Join photos in a row, stack, grid or collage. |
 | Sign & Watermark | `/watermark-image` | Add a visual signature, logo, or text overlay. |
 | Remove Background | `/remove-background` | Make a matching solid background transparent, with brush correction. |
 

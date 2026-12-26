@@ -2582,3 +2582,180 @@ body.image-list-reordering .image-list-drag {
     transition: none;
   }
 }
+
+.preview:has(.combine-preview) {
+  height: auto;
+  min-height: clamp(300px, 48vh, 560px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  overflow: hidden;
+}
+.combine-preview {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.combine-stage {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.combine-frame {
+  position: relative;
+  display: inline-grid;
+  max-width: 100%;
+  max-height: min(62vh, 560px);
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.combine-frame:focus-visible {
+  outline: 3px solid var(--active);
+  outline-offset: 4px;
+}
+.combine-frame canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(62vh, 560px);
+  width: auto;
+  height: auto;
+}
+.combine-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.combine-region {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+}
+.combine-region.hover {
+  border-color: color-mix(in srgb, var(--btn) 45%, transparent);
+}
+.combine-region.selected {
+  border-color: var(--btn);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--card) 70%, transparent);
+}
+.combine-region.drop {
+  border-color: var(--active);
+  background: color-mix(in srgb, var(--active) 16%, transparent);
+}
+.combine-divider {
+  position: absolute;
+  background: color-mix(in srgb, var(--btn) 55%, transparent);
+}
+.combine-divider.is-x {
+  width: 2px;
+  margin-left: -1px;
+  cursor: ew-resize;
+}
+.combine-divider.is-y {
+  height: 2px;
+  margin-top: -1px;
+  cursor: ns-resize;
+}
+.combine-divider.active {
+  background: var(--active);
+}
+.combine-size {
+  margin: 0;
+}
+.combine-layouts,
+.combine-suggestions,
+.combine-image-controls {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.combine-layouts legend,
+.combine-suggestions legend,
+.combine-image-controls legend {
+  font-weight: 700;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.combine-layout-grid,
+.combine-suggestion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.controls label.combine-layout,
+.combine-suggestion {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 72px;
+  padding: 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  background: var(--card);
+  color: inherit;
+}
+.combine-layout.selected,
+.combine-suggestion.selected {
+  border-color: var(--btn);
+}
+.combine-layout .i {
+  width: 22px;
+  height: 22px;
+}
+.combine-suggestion-canvas {
+  position: relative;
+  width: 100%;
+  max-width: 92px;
+  background: var(--hover);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.combine-suggestion-cell {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--card);
+  background: color-mix(in srgb, var(--btn) 28%, var(--hover));
+}
+.combine-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.combine-image-controls .crop-toolbar {
+  margin: 0;
+}
+.combine-image-controls .text-btn {
+  justify-self: start;
+}
+@media (max-width: 870px) {
+  .preview:has(.combine-preview) {
+    min-height: clamp(240px, 46vh, 420px);
+  }
+  .combine-frame,
+  .combine-frame canvas {
+    max-height: min(52vh, 420px);
+  }
+}
+@media (max-width: 500px) {
+  .combine-layouts,
+  .combine-suggestions,
+  .combine-image-controls {
+    gap: 14px;
+  }
+  .combine-layouts legend,
+  .combine-suggestions legend,
+  .combine-image-controls legend {
+    margin-bottom: 14px;
+  }
+}
