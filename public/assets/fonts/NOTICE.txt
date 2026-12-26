@@ -1,0 +1,13 @@
+These latin-subset TrueType files are redistributed under the SIL Open Font License 1.1.
+
+Families:
+- Libre Baskerville
+- Source Code Pro
+- Caveat
+- Great Vibes
+- Allura
+- Sacramento
+- Homemade Apple
+- Satisfy
+
+The full OFL 1.1 text is in OFL.txt.

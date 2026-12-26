@@ -1,4 +1,19 @@
-# Implementation report • 26 December 2026
+# Implementation report • 27 December 2026
+
+## Sign & Watermark — local changes, 27 December
+
+The new preview had been replacing the dimensions object observed by its own Vue watcher. The resulting `nextTick` loop prevented rendering and stalled automation. The workspace now measures on mount, after preview paint and on actual canvas resize, writing only changed dimensions. Placement, sizing, margins, text overhang, rotation, effects and tiling use source pixels for both preview and export. Exports decode one full-size image at a time; only a scaled source is retained for preview.
+
+The editor includes a 3×3 selector, move/resize/rotation handles, keyboard nudges and Escape, per-image overrides, bounded undo/redo, local fonts, repeated marks, typed/drawn/uploaded signatures, optional paper cleanup, append/remove and unique downloads. Edits invalidate prior results, including changes to strokes, uploaded assets and undo/redo. The signature remains a visual overlay.
+
+- `npm run check` passed: 17 reference assets, ESLint, Nuxt typecheck, 104 unit tests (11 focused watermark tests), static generation and 11 routes.
+- A bounded Vue Node renderer mounted `OverlayWorkspace.vue` with one initial measurement. Timer execution, resize, off-centre drag, Escape and observer cleanup passed.
+- An isolated `@napi-rs/canvas` 0.1.80 Node check loaded 12 local font files and used the application renderer and raster validator. Five typed styles, rotated multiline text with effects and a repeated mark each passed rendering and decode at 800×400 PNG, 300×600 JPEG and 240×240 WebP (21 cases). No project dependency added.
+- The focused Chromium suite passed 10/10 in 8.2 s. It exercised real PNG/JPG/WebP and ZIP downloads, margins, all nine presets, transparency, repeated marks, per-image placement, pointer and keyboard edits, history and reset. The grid and page width checks passed in light and dark mode at 320, 375, 390, 768, 1024, 1348 and 1440 px.
+- `npm run verify` on 27 December 2026: ESLint, Nuxt typecheck, 104 unit tests, static generation and 130 Chromium tests passed.
+- Earlier full runs each had one intermittent failure: Combine Images timed out waiting for app readiness before editing (passed 3/3 isolated repeats), and the watermark size slider stayed at 32% after a resize following Redo (passed 10/10 isolated repeats). The custom-position label can update before the next frame moves the handle, so measuring the handle immediately after the label appears may race the repaint. Both passed together on the final unchanged run.
+- On the local dev server, 12 edit/resize/tile/reset cycles ran without a freeze, page error, external or non-GET request, or synthetic marker in local/session storage. A 390 px, 2× DPR Chromium touch simulation passed expanded pad drawing, undo/redo, PNG download and reset.
+- On the local Nuxt dev server, sample handles sat on the overlay at the bottom-right and top-left. Typed Great Vibes text, a drawn pad stroke, repeated −30° marks, and Start over restoring `© Your name` / 88% / Single / Bottom right were checked. Viewports 320, 375, 390, 768, 1024 and 1440 had no horizontal overflow in the reviewed light and dark states. These checks were local, not on the public host or a physical phone.
 
 ## What passed
 
