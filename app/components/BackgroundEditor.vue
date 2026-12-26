@@ -42,6 +42,8 @@ const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
 
+const decoding = ref(false)
+
 // Image & mask state (shallowRef to avoid reactive tracking of large pixel buffers)
 const file = shallowRef<File>()
 const source = shallowRef<ImageData>()
@@ -79,6 +81,8 @@ const tolerance = ref(12)
 const softness = ref(0)
 const scope = ref<ManualScope>('edges')
 const manualComputing = ref(false)
+/** The image the manual mask was last requested for, so mode switches do not repeat the work. */
+const manualMaskSource = shallowRef<ImageData>()
 let manualBeforeSnapshot: Uint8ClampedArray | undefined
 
 // Pointer tool & brush state
@@ -151,13 +155,13 @@ let rebuildQueue = Promise.resolve()
 const loaded = computed(() => Boolean(file.value) && state.value !== 'idle')
 const summary = computed(() => (source.value ? `${source.value.width} × ${source.value.height} px` : ''))
 const emptyMask = computed(() => Boolean(effectiveMask.value?.every((v) => v === 0)))
-const busy = computed(() => state.value === 'processing' || manualComputing.value || aiRunning.value)
+const busy = computed(() => state.value === 'processing' || decoding.value || manualComputing.value || aiRunning.value)
 const activeTool = computed<PointerTool>(() => (spacePressed.value ? 'pan' : pointerTool.value))
 const zoomPercent = computed(() => Math.round(zoom.value * 100))
 const brushActive = computed(() => !comparing.value && (activeTool.value === 'erase' || activeTool.value === 'restore'))
 const canResetEdits = computed(() => {
   void historyTick.value
-  return Boolean(source.value && (history.canUndo || hasRefinement.value))
+  return Boolean(source.value && (history.canUndo || hasRefinement.value || manualMaskSource.value === source.value))
 })
 const hasRefinement = computed(() => refine.feather !== 0 || refine.smooth !== 0 || refine.expand !== 0)
 const jpgNeedsOpaque = computed(() => format.value === 'jpeg' && bgMode.value === 'transparent')
@@ -502,19 +506,31 @@ async function computeManualMask(image: ImageData, chosenScope: 'edges' | 'globa
   const rgba = new Uint8ClampedArray(image.data)
   try {
     const active = ensureMaskWorker()
+    const signal = job.signal
     const alpha = await new Promise<Uint8ClampedArray>((resolve, reject) => {
+      const cleanup = () => {
+        active.removeEventListener('message', onMessage)
+        active.removeEventListener('error', onError)
+        signal?.removeEventListener('abort', onAbort)
+      }
       const onMessage = (event: MessageEvent<{ id: number; alpha?: Uint8ClampedArray; error?: string }>) => {
         if (event.data.id !== id) return
-        active.removeEventListener('message', onMessage)
+        cleanup()
         if (event.data.error || !event.data.alpha) reject(new ImageError(event.data.error || 'Mask failed'))
         else resolve(event.data.alpha)
       }
       const onError = () => {
-        active.removeEventListener('message', onMessage)
+        cleanup()
         reject(new ImageError('Mask failed'))
       }
+      // The job terminates this worker, so no reply would ever settle the queue.
+      const onAbort = () => {
+        cleanup()
+        reject(new DOMException('Cancelled', 'AbortError'))
+      }
       active.addEventListener('message', onMessage)
-      active.addEventListener('error', onError, { once: true })
+      active.addEventListener('error', onError)
+      signal?.addEventListener('abort', onAbort)
       active.postMessage({
         id,
         rgba,
@@ -540,10 +556,12 @@ async function runManualRebuild(chosenScope: 'edges' | 'global' | number, increm
   const gen = ++rebuildGen
   manualComputing.value = true
   const image = source.value
+  manualMaskSource.value = image
   const before = baseMask.value ? new Uint8ClampedArray(baseMask.value) : createOriginalMask(image)
 
   const exec = async () => {
     try {
+      if (gen !== rebuildGen || source.value !== image) return
       const computed = await computeManualMask(image, chosenScope)
       if (gen !== rebuildGen || source.value !== image) return
       const next = incremental ? subtractMask(before, computed) : computed
@@ -565,6 +583,14 @@ async function runManualRebuild(chosenScope: 'edges' | 'global' | number, increm
   return rebuildQueue
 }
 
+/** Apply the current manual settings to an image that has no mask or edits yet. */
+async function ensureManualMask() {
+  const image = source.value
+  if (!image || mode.value !== 'manual' || scope.value === 'seed' || aiRunning.value) return
+  if (manualMaskSource.value === image || history.length > 0) return
+  await runManualRebuild(scope.value, false, false)
+}
+
 function onManualSliderStart() {
   if (baseMask.value && !manualBeforeSnapshot) {
     manualBeforeSnapshot = new Uint8ClampedArray(baseMask.value)
@@ -581,7 +607,7 @@ function onManualSliderCommit() {
 }
 
 async function runAutoRemoval() {
-  if (!source.value || aiRunning.value) return
+  if (!source.value || aiRunning.value || manualComputing.value) return
   aiAbort?.abort()
   const controller = new AbortController()
   aiAbort = controller
@@ -625,6 +651,8 @@ async function runAutoRemoval() {
       aiRunning.value = false
       aiStage.value = ''
       aiProgress.value = null
+      // Covers a switch to Manual made while a run that then failed or was cancelled was active.
+      if (job.generation === loadGen) void ensureManualMask()
     }
   }
 }
@@ -637,6 +665,7 @@ function switchToManual() {
   aiError.value = ''
   mode.value = 'manual'
   pointerTool.value = 'pick'
+  void ensureManualMask()
 }
 
 function setMode(next: RemovalMode) {
@@ -648,6 +677,7 @@ function setMode(next: RemovalMode) {
   } else if (next === 'auto' && pointerTool.value === 'pick') {
     pointerTool.value = 'erase'
   }
+  void ensureManualMask()
 }
 
 function resetManualSettings() {
@@ -934,6 +964,7 @@ async function load(files: File[]) {
   aiAbort?.abort()
   const id = job.start()
   selected()
+  decoding.value = true
   file.value = files[0]
   aiError.value = ''
   estimatedSize.value = ''
@@ -958,6 +989,7 @@ async function load(files: File[]) {
     if (!stillCurrent(id)) return
 
     source.value = imageData
+    manualMaskSource.value = undefined
     buildPreviewCache(imageData)
     history.clear()
     historyTick.value++
@@ -967,14 +999,12 @@ async function load(files: File[]) {
     holdingOriginal.value = false
 
     await nextTick()
+    if (!stillCurrent(id)) return
     fitToStage()
     paintPreview()
-
-    if (mode.value === 'manual' && scope.value !== 'seed') {
-      await runManualRebuild(scope.value, false, false)
-    }
-    if (!stillCurrent(id)) return
     selected()
+    decoding.value = false
+    await ensureManualMask()
   } catch (error) {
     if (!stillCurrent(id)) return
     reset()
@@ -1012,6 +1042,8 @@ function reset() {
 
   file.value = undefined
   source.value = undefined
+  decoding.value = false
+  manualMaskSource.value = undefined
   baseMask.value = undefined
   effectiveMask.value = undefined
   bgImage.value?.close()
@@ -1065,8 +1097,10 @@ function reset() {
 }
 
 async function download() {
-  await rebuildQueue
-  if (!source.value || !effectiveMask.value || aiRunning.value) return
+  // Let setting watchers queue their rebuild, then wait for the newest one.
+  await nextTick()
+  while (manualComputing.value) await rebuildQueue
+  if (!source.value || !effectiveMask.value || decoding.value || aiRunning.value) return
   if (effectiveMask.value.every((v) => v === 0)) {
     message.value = 'The mask is empty. Adjust your selection before downloading.'
     return
@@ -1359,7 +1393,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="primary bg-ai-btn"
-        :disabled="aiRunning || !source"
+        :disabled="busy || !source"
         @click="runAutoRemoval"
       >
         {{ aiRunning ? (aiStageLabel || 'Removing background…') : 'Remove background' }}
