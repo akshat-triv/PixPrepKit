@@ -14,12 +14,12 @@ export function useImageInput(handle: (files: File[]) => void, maxFiles = 12) {
     if (!list?.length) return
     const files = Array.from(list)
     if (maxFiles === 1 && files.length > 1) return warn('Choose one image for this tool.')
-    if (files.length > 20 || files.some((f) => f.size > 25e6 || f.size < 12)) {
+    if (maxFiles === 1 && files.some((f) => f.size > 25e6 || f.size < 12)) {
       return warn('Choose up to 20 still JPG, PNG or WebP images, each under 25 MB.')
     }
-    if (files.length > maxFiles) {
+    if (files.length > 20 || files.length > maxFiles) {
       return warn(
-        'Choose up to ' + maxFiles + ' still JPG, PNG or WebP images, each under 25 MB.',
+        'Choose up to ' + Math.min(20, maxFiles) + ' still JPG, PNG or WebP images, each under 25 MB.',
       )
     }
     warning.value = ''

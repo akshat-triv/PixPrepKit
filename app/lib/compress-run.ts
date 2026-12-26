@@ -9,7 +9,6 @@ import {
   originalEligible,
   pickBestCandidate,
   PNG_STRENGTH_COLORS,
-  PNG_TARGET_COLORS,
   sizeAtLongest,
   type CompressMode,
   type PngMode,
@@ -28,6 +27,13 @@ import { compressToTarget } from './target-size'
 async function pngCodec() {
   return import('./png-client')
 }
+
+export type CompressStage =
+  | 'analysing'
+  | 'optimizing-png'
+  | 'reducing-colours'
+  | 'finding-size'
+  | 'finalizing'
 
 export interface CompressSettings {
   mode: CompressMode
@@ -70,42 +76,6 @@ async function inspectBlob(blob: Blob, format: StillFormat) {
   return header
 }
 
-async function rgbaAt(bitmap: ImageBitmap, output: Size) {
-  const canvas = drawSource(bitmap, output, 'png', '#ffffff')
-  try {
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('canvas')
-    return ctx.getImageData(0, 0, output.w, output.h)
-  } finally {
-    canvas.width = 0
-  }
-}
-
-async function encodeLossy(
-  bitmap: ImageBitmap,
-  format: StillFormat,
-  output: Size,
-  quality: number,
-  mode: CompressMode,
-  target: number | undefined,
-  background: string,
-  signal?: AbortSignal,
-) {
-  const canvas = drawSource(bitmap, output, format, background)
-  try {
-    signal?.throwIfAborted()
-    if (mode === 'quality' || !target) {
-      const q = Math.min(1, Math.max(0.1, quality / 100))
-      const blob = await encodeRaster(canvas, format, q)
-      return { blob, quality: Math.round(q * 100) }
-    }
-    const result = await compressToTarget((q) => encodeRaster(canvas, format, q), target, signal)
-    return { blob: result.file, quality: result.quality }
-  } finally {
-    canvas.width = 0
-  }
-}
-
 function addTrial(mode: CompressMode, target: number | undefined, trial: Trial, pool: Trial[]) {
   trial.met = mode === 'quality' || !target ? true : meetsBudget(trial.bytes, target)
   pool.push(trial)
@@ -116,8 +86,13 @@ export async function compressOne(
   file: File,
   settings: CompressSettings,
   signal?: AbortSignal,
+  onStage?: (stage: CompressStage) => void,
 ): Promise<CompressOutcome> {
+  onStage?.('analysing')
   const decoded = await decodeImage(file, signal)
+  const rgbaCache = new Map<string, Uint8ClampedArray>()
+  let scratch: HTMLCanvasElement | undefined
+  let pngOpened = false
   try {
     const format =
       settings.formatChoice === 'keep' ? defaultFormat(decoded.format, settings.webpOk) : settings.formatChoice
@@ -155,26 +130,62 @@ export async function compressOne(
       if (settings.mode === 'target' && target && meetsBudget(file.size, target)) return pool[0]!
     }
 
+    const rgbaAt = (output: Size) => {
+      const key = output.w + 'x' + output.h
+      const cached = rgbaCache.get(key)
+      if (cached) return cached
+      if (!scratch) scratch = drawSource(decoded.bitmap, output, 'png', '#ffffff')
+      else {
+        scratch.width = output.w
+        scratch.height = output.h
+        const ctx = scratch.getContext('2d')
+        if (!ctx) throw new Error('canvas')
+        ctx.clearRect(0, 0, output.w, output.h)
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(decoded.bitmap, 0, 0, output.w, output.h)
+      }
+      const ctx = scratch.getContext('2d')
+      if (!ctx) throw new Error('canvas')
+      const pixels = ctx.getImageData(0, 0, output.w, output.h).data
+      rgbaCache.set(key, pixels)
+      return pixels
+    }
+
     const runPng = async (output: Size) => {
       let used = 0
       const fromSource = Boolean(sourceBytes && output.w === full.w && output.h === full.h)
+      const seen = new Set<string>()
       const pushPng = async (colors: number, dither: boolean) => {
-        if (used >= MAX_COLOR_TRIALS) return
+        const trialKey = colors + ':' + Number(dither)
+        if (seen.has(trialKey) || used >= MAX_COLOR_TRIALS) return
+        seen.add(trialKey)
         used += 1
         signal?.throwIfAborted()
+        onStage?.(colors === 0 ? 'optimizing-png' : 'reducing-colours')
         let result
-      try {
-        const png = await pngCodec()
-        signal?.throwIfAborted()
-        result = fromSource
-          ? colors === 0
-            ? await png.pngLossless(sourceBytes!, signal)
-            : await png.pngFromSource(sourceBytes!, colors, dither, signal)
-          : await png.pngFromRgba((await rgbaAt(decoded.bitmap, output)).data, output.w, output.h, colors, dither, signal)
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') throw error
-        throw new ImageError('PNG compression failed. Try Lossless, or choose JPG or WebP.')
-      }
+        try {
+          const png = await pngCodec()
+          signal?.throwIfAborted()
+          if (fromSource && !pngOpened && sourceBytes) {
+            await png.pngOpen(sourceBytes, signal)
+            pngOpened = true
+          }
+          if (colors === 0 && fromSource) {
+            result = await png.pngLossless(undefined, signal)
+          } else {
+            const optimizeNow = settings.mode !== 'target'
+            result = fromSource
+              ? await png.pngFromSource(undefined, colors, dither, signal, optimizeNow)
+              : await png.pngFromRgba(rgbaAt(output), output.w, output.h, colors, dither, signal, optimizeNow)
+            if (settings.mode === 'target' && target && result.blob.size > target) {
+              const optimized = await png.pngOptimize(await result.blob.arrayBuffer(), signal)
+              if (optimized.blob.size < result.blob.size) result = optimized
+            }
+          }
+        } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') throw error
+          throw new ImageError('PNG compression failed. Try Lossless, or choose JPG or WebP.')
+        }
         const header = await inspectBlob(result.blob, 'png')
         if (header.width !== output.w || header.height !== output.h) {
           throw new ImageError('The PNG encoder returned unexpected dimensions.')
@@ -205,52 +216,58 @@ export async function compressOne(
         pool.filter((item) => item.width === output.w && item.height === output.h && item.fidelity >= 900),
       )
       if (settings.mode === 'target' && target && losslessBest?.met) return
-      const colorsList =
-        settings.mode === 'quality' ? [PNG_STRENGTH_COLORS[settings.pngStrength]] : [...PNG_TARGET_COLORS]
       const dither = settings.mode === 'quality' ? settings.pngStrength !== 'gentle' : true
-      for (const colors of colorsList) {
-        await pushPng(colors, dither)
+      if (settings.mode === 'quality') {
+        await pushPng(PNG_STRENGTH_COLORS[settings.pngStrength], dither)
         const latest = pool[pool.length - 1]
-        if (
-          settings.mode === 'quality' &&
-          losslessBest &&
-          latest &&
-          latest.bytes >= losslessBest.bytes
-        ) {
-          pool.pop()
+        if (losslessBest && latest && latest.bytes >= losslessBest.bytes) pool.pop()
+      } else {
+        await pushPng(256, dither)
+        let latest = pool[pool.length - 1]
+        if (!(target && latest?.met)) {
+          await pushPng(64, dither)
+          latest = pool[pool.length - 1]
+          if (target && latest?.met) {
+            await pushPng(128, dither)
+          }
         }
-        if (settings.mode === 'target' && target && latest?.met) break
       }
     }
 
     const runLossy = async (output: Size) => {
-      const encoded = await encodeLossy(
-        decoded.bitmap,
-        format,
-        output,
-        settings.quality,
-        settings.mode,
-        target,
-        settings.background,
-        signal,
-      )
-      const header = await inspectBlob(encoded.blob, format)
-      addTrial(
-        settings.mode,
-        target,
-        {
-          blob: encoded.blob,
-          format,
-          width: header.width || output.w,
-          height: header.height || output.h,
-          met: false,
-          usedOriginal: false,
-          quality: encoded.quality,
-          bytes: encoded.blob.size,
-          fidelity: fidelityFor('lossy', 0, encoded.quality),
-        },
-        pool,
-      )
+      onStage?.(settings.mode === 'target' ? 'finding-size' : 'finalizing')
+      const canvas = drawSource(decoded.bitmap, output, format, settings.background)
+      try {
+        signal?.throwIfAborted()
+        let encoded
+        if (settings.mode === 'quality' || !target) {
+          const q = Math.min(1, Math.max(0.1, settings.quality / 100))
+          const blob = await encodeRaster(canvas, format, q)
+          encoded = { blob, quality: Math.round(q * 100) }
+        } else {
+          const result = await compressToTarget((q) => encodeRaster(canvas, format, q), target, signal)
+          encoded = { blob: result.file, quality: result.quality }
+        }
+        const header = await inspectBlob(encoded.blob, format)
+        addTrial(
+          settings.mode,
+          target,
+          {
+            blob: encoded.blob,
+            format,
+            width: header.width || output.w,
+            height: header.height || output.h,
+            met: false,
+            usedOriginal: false,
+            quality: encoded.quality,
+            bytes: encoded.blob.size,
+            fidelity: fidelityFor('lossy', 0, encoded.quality),
+          },
+          pool,
+        )
+      } finally {
+        canvas.width = 0
+      }
     }
 
     const runSize = async (output: Size) => {
@@ -262,6 +279,7 @@ export async function compressOne(
 
     let best = pickBestCandidate(settings.mode, pool)
     if (resizeAllowed && target && best && !best.met) {
+      onStage?.('finding-size')
       let current = full
       let measured = best.bytes
       const seen = new Set([full.w + 'x' + full.h])
@@ -317,13 +335,43 @@ export async function compressOne(
       }
     }
 
+    onStage?.('finalizing')
     const ranked = sameFormat ? pool : pool.filter((item) => !item.usedOriginal)
     best = pickBestCandidate(settings.mode, ranked)
     if (!best) throw new ImageError('Could not compress this image.')
     if (best.usedOriginal) return best
+    if (best.format === 'png' && settings.mode === 'target' && best.fidelity < 900) {
+      try {
+        const png = await pngCodec()
+        const optimized = await png.pngOptimize(await best.blob.arrayBuffer(), signal)
+        if (optimized.blob.size < best.blob.size) {
+          const header = await inspectBlob(optimized.blob, 'png')
+          if (header.width === best.width && header.height === best.height) {
+            best = {
+              ...best,
+              blob: optimized.blob,
+              bytes: optimized.blob.size,
+              met: !target || meetsBudget(optimized.blob.size, target),
+            }
+          }
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') throw error
+      }
+    }
     await verifyRasterBlob(best.blob, best.format)
     return best
   } finally {
+    rgbaCache.clear()
+    if (scratch) scratch.width = 0
+    if (pngOpened) {
+      try {
+        const png = await pngCodec()
+        await png.pngClose()
+      } catch {
+        /* cache release is best-effort */
+      }
+    }
     decoded.bitmap.close()
   }
 }

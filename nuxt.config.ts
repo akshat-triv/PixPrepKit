@@ -22,7 +22,7 @@ export default defineNuxtConfig({
     'build:manifest'(manifest) {
       for (const chunk of Object.values(manifest)) {
         const id = `${chunk.src || ''} ${chunk.file || ''}`
-        if (/png-client|png-codec|png\.worker|png-meta|vendor\/upng|oxipng|squoosh_oxipng|\.wasm/.test(id)) {
+        if (/png-client|png-codec|png\.worker|png-meta|vendor\/upng|oxipng|squoosh_oxipng|zip-export|\.wasm/.test(id)) {
           chunk.prefetch = false
         }
       }

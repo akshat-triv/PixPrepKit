@@ -29,9 +29,14 @@ export const MAX_RESIZE_SIZES = 8
 export const MIN_LONGEST_SIDE = 128
 export const MIN_SHORT_SIDE = 8
 
+const DECIMAL_TARGET = /^(?:\d+(?:\.\d+)?|\.\d+)$/
+
 export function parseTargetBytes(raw: string | number, unit: SizeUnit) {
   const text = typeof raw === 'number' ? String(raw) : raw.trim()
   if (!text) throw new RangeError('Enter a positive target size.')
+  if (typeof raw !== 'number' && !DECIMAL_TARGET.test(text)) {
+    throw new RangeError('Enter a positive target size.')
+  }
   const value = Number(text)
   if (!Number.isFinite(value) || value <= 0) throw new RangeError('Enter a positive target size.')
   const exact = unit === 'MB' ? value * 1_000_000 : value * 1000
@@ -58,7 +63,14 @@ export function sizeChangeLabel(original: number, output: number) {
   const saved = savingsPercent(original, output)
   if (saved == null) return ''
   if (output < original) return saved.toFixed(1) + '% saved'
-  if (output > original) return (((output - original) / original) * 100).toFixed(1) + '% larger'
+  if (output > original) {
+    const growth = ((output - original) / original) * 100
+    if (growth < 0.05) {
+      const extra = output - original
+      return extra === 1 ? '1 byte larger' : extra.toLocaleString('en-US') + ' bytes larger'
+    }
+    return growth.toFixed(1) + '% larger'
+  }
   return 'Same size'
 }
 

@@ -1504,6 +1504,43 @@ h2[tabindex='-1']:focus {
   gap: 8px;
   padding: 6px 0;
 }
+.item.compress-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.item.compress-card.selected {
+  background: var(--hover);
+  margin: 0 -8px;
+  padding: 10px 8px;
+  border-radius: 10px;
+}
+.compress-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.compress-card-head span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.skip-summary {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 4px;
+}
+.skip-summary p,
+.skip-summary li {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.skip-summary ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
 .item span {
   flex: 1;
 }

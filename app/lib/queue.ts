@@ -76,7 +76,7 @@ export async function enqueueFiles(
     )
   }
   const items: QueueItem[] = []
-  const total = files.reduce((sum, file) => sum + file.size, 0)
+  const total = files.reduce((sum, file) => (file.size <= limits.bytes ? sum + file.size : sum), 0)
   if (total > limits.batchBytes) throw new Error('Choose a smaller batch of images.')
   for (const file of files) {
     options.signal?.throwIfAborted()

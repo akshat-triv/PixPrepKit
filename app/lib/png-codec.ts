@@ -110,6 +110,7 @@ export async function encodePngRgba(
   height: number,
   colors = 0,
   dither = false,
+  optimize = true,
 ) {
   let pixels = rgba
   if (colors > 0) {
@@ -125,7 +126,7 @@ export async function encodePngRgba(
       : mapped
   }
   const encoded = UPNG.encode([sliceBuffer(pixels)], width, height, 0)
-  return optimizePngBytes(encoded, 2)
+  return optimize ? optimizePngBytes(encoded, 2) : encoded
 }
 
 export async function encodePngFromBytes(input: ArrayBuffer, colors = 0, dither = false) {
