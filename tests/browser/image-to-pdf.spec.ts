@@ -169,7 +169,7 @@ test('generated PDF status is invalidated after document changes', async ({ page
   ])
   await downloadPdf(page)
   await expect(page.locator('#status')).toContainText('PDF · 2 pages')
-  await page.getByRole('button', { name: 'Preview page 2, two.png' }).click()
+  await page.getByRole('button', { name: /^2 two\.png .*Preview page 2$/ }).click()
   await expect(page.locator('#status')).toContainText('PDF · 2 pages')
   await page.getByLabel('Page size').selectOption('letter')
   await expect(page.locator('#status')).toBeEmpty()
@@ -250,7 +250,7 @@ test('images can be appended, limited and kept when the picker is unused', async
       buffer: await solid(page, '#445566', 8, 8),
     })
   }
-  await page.getByRole('button', { name: 'Preview page 1, same.png' }).click()
+  await page.getByRole('button', { name: /^1 same\.png .*Preview page 1$/ }).click()
   await expect(page.locator('.pdf-preview-caption')).toContainText('Page 1 of 2')
   await page.locator('input[type=file]').setInputFiles(extras)
   await expect(page.locator('.item')).toHaveCount(20)
@@ -309,7 +309,7 @@ test('page list reorders by buttons and pointer drag without losing the active p
     { name: 'b.png', mimeType: 'image/png', buffer: await solid(page, '#00ff00', 30, 50) },
     { name: 'c.png', mimeType: 'image/png', buffer: await solid(page, '#0000ff', 20, 20) },
   ])
-  await page.getByRole('button', { name: 'Preview page 2, b.png' }).click()
+  await page.getByRole('button', { name: /^2 b\.png .*Preview page 2$/ }).click()
   await page.getByRole('button', { name: 'Move page 1 down, a.png' }).click()
   await expect(page.locator('.image-list-name').nth(0)).toHaveText('b.png')
   await expect(page.locator('.pdf-preview-caption')).toContainText('Page 1 of 3')
@@ -354,7 +354,7 @@ test('preview layout matches generated PDF geometry', async ({ page }) => {
   ])
   await expect(page.locator('.item')).toHaveCount(4)
   await expect(page.locator('.pdf-preview-caption')).toHaveText('Page 1 of 4 · A4 Landscape')
-  await page.getByRole('button', { name: 'Preview page 2, tall.png' }).click()
+  await page.getByRole('button', { name: /^2 tall\.png .*Preview page 2$/ }).click()
   await expect(page.locator('.pdf-preview-caption')).toHaveText('Page 2 of 4 · A4 Portrait')
   const previewBox = await page.locator('.pdf-page').boundingBox()
   const imageBox = await page.locator('.pdf-page img').boundingBox()
@@ -365,7 +365,7 @@ test('preview layout matches generated PDF geometry', async ({ page }) => {
   await page.getByLabel('Page size').selectOption('letter')
   await page.getByLabel('Orientation').selectOption('landscape')
   await page.getByLabel('Margin (mm)').fill('0')
-  await page.getByRole('button', { name: 'Preview page 1, wide.jpg' }).click()
+  await page.getByRole('button', { name: /^1 wide\.jpg .*Preview page 1$/ }).click()
   await expect(page.locator('.pdf-preview-caption')).toHaveText('Page 1 of 4 · US Letter Landscape')
   const letter = await downloadPdf(page)
   expect(letter.parsed.boxes).toHaveLength(4)

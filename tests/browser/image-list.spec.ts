@@ -39,11 +39,11 @@ test('duplicate filenames stay distinguishable and long names do not overflow', 
     { name: 'same.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(14, 11)) },
     { name: longName, mimeType: 'image/png', buffer: Buffer.from(pngBytes(18, 12)) },
   ])
-  await expect(page.getByRole('button', { name: 'Preview same.png (1)' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Preview same.png (2)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^same\.png .*Preview image \(1\)$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^same\.png .*Preview image \(2\)$/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Remove ' + longName })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
-  await page.getByRole('button', { name: 'Preview same.png (2)' }).click()
+  await page.getByRole('button', { name: /^same\.png .*Preview image \(2\)$/ }).click()
   await expect(page.locator('.image-list-row.selected')).toContainText('same.png')
 })
 

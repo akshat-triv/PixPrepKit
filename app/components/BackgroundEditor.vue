@@ -1596,7 +1596,7 @@ onBeforeUnmount(() => {
         </label>
         <label>
           Expand / contract <output>{{ refine.expand > 0 ? '+' + refine.expand : refine.expand }} px</output>
-          <input v-model.number="refine.expand" type="range" min="-10" max="10" aria-label="Expand or contract">
+          <input v-model.number="refine.expand" type="range" min="-10" max="10" aria-label="Expand / contract">
         </label>
         <button type="button" class="text-btn" :disabled="!hasRefinement" @click="resetRefinement">
           Reset refinement
@@ -1667,7 +1667,7 @@ onBeforeUnmount(() => {
         <div class="bg-color-row">
           <label class="bg-color-swatch-label">
             Custom
-            <input v-model="bgColor" type="color" name="fill" aria-label="Background colour">
+            <input v-model="bgColor" type="color" name="fill" aria-label="Custom background colour">
           </label>
           <label class="bg-hex-label">
             HEX
@@ -1707,11 +1707,11 @@ onBeforeUnmount(() => {
           </label>
           <label>
             Position X <output>{{ bgOffsetX }}%</output>
-            <input v-model.number="bgOffsetX" type="range" min="0" max="100" aria-label="Background X position">
+            <input v-model.number="bgOffsetX" type="range" min="0" max="100" aria-label="Background position X">
           </label>
           <label>
             Position Y <output>{{ bgOffsetY }}%</output>
-            <input v-model.number="bgOffsetY" type="range" min="0" max="100" aria-label="Background Y position">
+            <input v-model.number="bgOffsetY" type="range" min="0" max="100" aria-label="Background position Y">
           </label>
         </template>
       </div>
