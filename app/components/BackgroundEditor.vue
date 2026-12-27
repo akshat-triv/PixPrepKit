@@ -16,6 +16,7 @@ import {
   type AiProgress,
   type AiStage,
 } from '~/lib/bg-ai-client'
+import { createBlurClient } from '~/lib/blur-client'
 import {
   canvas2d,
   decodeImage,
@@ -34,6 +35,9 @@ type ManualScope = 'edges' | 'global' | 'seed'
 type BgMode = 'transparent' | 'solid' | 'image' | 'blur'
 
 const SOLID_SWATCHES = ['#ffffff', '#000000', '#f3f4f6', '#dbeafe', '#fef3c7', '#dcfce7', '#fce7f3', '#ede9fe']
+const BLUR_PREVIEW_FAILED = 'The background blur could not be previewed. Change the intensity to try again.'
+const BLUR_EXPORT_FAILED =
+  'The background could not be blurred, so nothing was downloaded. Close other tabs or use a smaller image, then try again. Your edits are kept.'
 const EMPTY_HINT =
   'Or drop an image here. Choose a still JPG, PNG or WebP file up to 25 MB, 4096 px per side and 8 megapixels.'
 
@@ -143,6 +147,13 @@ let previewOrigCanvas: HTMLCanvasElement | undefined
 let previewFgCanvas: HTMLCanvasElement | undefined
 let previewFgData: ImageData | undefined
 let paintRaf = 0
+let paintedImage: ImageData | undefined
+
+// Blurred copy of the original at preview size. It depends only on the image and intensity, never on the mask.
+const blurClient = createBlurClient()
+let previewBlur: { intensity: number; pixels: ImageData } | undefined
+let previewBlurBusy = false
+let previewBlurWarned = false
 
 // Manual worker
 let maskWorker: Worker | undefined
@@ -261,7 +272,7 @@ function drawBackground(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  origSource: HTMLCanvasElement | null,
+  blurred: ImageData | undefined,
   forceOpaqueWhite = false,
 ) {
   ctx.clearRect(0, 0, w, h)
@@ -271,12 +282,8 @@ function drawBackground(
     ctx.fillRect(0, 0, w, h)
     return
   }
-  if (bgMode.value === 'blur' && origSource) {
-    ctx.save()
-    const scaleFactor = source.value ? w / source.value.width : 1
-    ctx.filter = `blur(${Math.max(1, bgBlur.value * scaleFactor)}px)`
-    ctx.drawImage(origSource, 0, 0, w, h)
-    ctx.restore()
+  if (bgMode.value === 'blur') {
+    if (blurred) ctx.putImageData(blurred, 0, 0)
     return
   }
   if (bgMode.value === 'image' && bgImage.value) {
@@ -308,30 +315,24 @@ function drawBackground(
   }
 }
 
+/** Draw the full-size result. `blurred` replaces the current background and must match the image size. */
 function renderComposite(
   target: HTMLCanvasElement,
   image: ImageData,
   alpha: Uint8ClampedArray,
-  scale: number,
-  forceOpaqueWhite = false,
+  blurred: ImageData | undefined,
+  forceOpaqueWhite: boolean,
 ) {
-  const w = Math.max(1, Math.round(image.width * scale))
-  const h = Math.max(1, Math.round(image.height * scale))
-  if (target.width !== w || target.height !== h) {
-    target.width = w
-    target.height = h
-  }
+  const w = image.width
+  const h = image.height
   const ctx = target.getContext('2d')
-  if (!ctx) return
+  const fgTmp = canvas2d(w, h)
+  const fgCtx = fgTmp.getContext('2d')
+  if (!ctx || !fgCtx) throw new ImageError('This image is too large for the browser right now. Close other tabs and try again.')
 
-  let origTmp: HTMLCanvasElement | null = null
-  if (bgMode.value === 'blur') {
-    origTmp = canvas2d(image.width, image.height)
-    origTmp.getContext('2d')!.putImageData(image, 0, 0)
-  }
-
-  drawBackground(ctx, w, h, origTmp, forceOpaqueWhite)
-  if (origTmp) origTmp.width = 0
+  // A blur is computed before this point, and the mode may have been changed while it ran.
+  if (blurred) ctx.putImageData(blurred, 0, 0)
+  else drawBackground(ctx, w, h, undefined, forceOpaqueWhite)
 
   const fg = new ImageData(image.width, image.height)
   for (let i = 0; i < alpha.length; i++) {
@@ -341,8 +342,7 @@ function renderComposite(
     fg.data[o + 2] = image.data[o + 2]!
     fg.data[o + 3] = alpha[i]!
   }
-  const fgTmp = canvas2d(image.width, image.height)
-  fgTmp.getContext('2d')!.putImageData(fg, 0, 0)
+  fgCtx.putImageData(fg, 0, 0)
   ctx.drawImage(fgTmp, 0, 0, w, h)
   fgTmp.width = 0
 }
@@ -353,6 +353,9 @@ function dropPreviewCache() {
   previewOrigCanvas = undefined
   previewFgCanvas = undefined
   previewFgData = undefined
+  previewBlur = undefined
+  previewBlurWarned = false
+  paintedImage = undefined
 }
 
 function buildPreviewCache(image: ImageData) {
@@ -370,6 +373,50 @@ function buildPreviewCache(image: ImageData) {
 
   previewFgCanvas = canvas2d(pw, ph)
   previewFgData = new ImageData(pw, ph)
+}
+
+/** Original pixels at preview size, in a buffer the blur worker can take over. */
+function previewPixels(image: ImageData) {
+  if (previewScale === 1) return new Uint8ClampedArray(image.data)
+  const canvas = previewOrigCanvas!
+  return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+}
+
+/** Blur the preview for the current intensity. One request runs at a time and then catches up with the slider. */
+async function updatePreviewBlur() {
+  const image = source.value
+  const intensity = bgBlur.value
+  if (bgMode.value !== 'blur' || !image || !previewOrigCanvas || decoding.value || previewBlurBusy) return
+  if (previewBlur?.intensity === intensity) return
+  previewBlurBusy = true
+  let failed = false
+  try {
+    const { width, height } = previewOrigCanvas
+    const pixels = await blurClient.blur(previewPixels(image), width, height, intensity * previewScale)
+    if (source.value === image) previewBlur = { intensity, pixels }
+  } catch (error) {
+    failed = !(error instanceof DOMException && error.name === 'AbortError')
+    if (failed && !previewBlurWarned) {
+      previewBlurWarned = true
+      warn(BLUR_PREVIEW_FAILED)
+    }
+  } finally {
+    previewBlurBusy = false
+    if (source.value) schedulePaint()
+    // After a failure, wait for a new intensity instead of repeating the same request.
+    if (!failed || bgBlur.value !== intensity) void updatePreviewBlur()
+  }
+}
+
+/** Full-size blurred original for export, always computed from the untouched source. */
+async function exportBlur(image: ImageData, intensity: number) {
+  if (previewScale === 1 && previewBlur?.intensity === intensity) return previewBlur.pixels
+  try {
+    return await blurClient.blur(new Uint8ClampedArray(image.data), image.width, image.height, intensity)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ImageError(BLUR_EXPORT_FAILED)
+  }
 }
 
 function paintPreview() {
@@ -394,11 +441,14 @@ function paintPreview() {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
+  // Until the first blur is ready, keep the previous frame of this image.
+  const awaitingBlur = bgMode.value === 'blur' && !previewBlur && previewBlurBusy && paintedImage === image
   if (holdingOriginal.value) {
     ctx.clearRect(0, 0, w, h)
     ctx.drawImage(origC, 0, 0, w, h)
-  } else {
-    drawBackground(ctx, w, h, origC)
+  } else if (!awaitingBlur) {
+    paintedImage = image
+    drawBackground(ctx, w, h, previewBlur?.pixels)
     const dst = fgData.data
     const src = image.data
     const sw = image.width
@@ -962,6 +1012,7 @@ async function load(files: File[]) {
   if (!files.length) return
   if (files.length > 1) return warn('Choose one image for this tool.')
   aiAbort?.abort()
+  blurClient.dispose()
   const id = job.start()
   selected()
   decoding.value = true
@@ -1004,6 +1055,7 @@ async function load(files: File[]) {
     paintPreview()
     selected()
     decoding.value = false
+    void updatePreviewBlur()
     await ensureManualMask()
   } catch (error) {
     if (!stillCurrent(id)) return
@@ -1092,6 +1144,7 @@ function reset() {
   panY.value = 0
 
   dropPreviewCache()
+  blurClient.dispose()
   dropMaskWorker()
   clear()
 }
@@ -1105,19 +1158,27 @@ async function download() {
     message.value = 'The mask is empty. Adjust your selection before downloading.'
     return
   }
-  await run(async () => {
+  await run(async ({ signal }) => {
     const image = source.value!
-    const alpha = effectiveMask.value!
-    const canvas = canvas2d(image.width, image.height)
-    const forceWhite = format.value === 'jpeg' && bgMode.value === 'transparent'
-    renderComposite(canvas, image, alpha, 1, forceWhite)
+    const alpha = new Uint8ClampedArray(effectiveMask.value!)
+    const outFormat = format.value
+    const forceWhite = outFormat === 'jpeg' && bgMode.value === 'transparent'
     const q = showQuality.value ? quality.value / 100 : 0.92
-    const blob = await encodeRaster(canvas, format.value, q)
-    canvas.width = 0
     const suffix = bgMode.value === 'transparent' && !forceWhite ? '-no-bg' : '-bg-replaced'
-    downloadBlob(blob, safeDownloadName(file.value?.name || 'image', suffix, format.value))
-    estimatedSize.value = formatBytes(blob.size)
-    message.value = `${format.value.toUpperCase()} · ${image.width} × ${image.height} px · ${formatBytes(blob.size)}`
+    const name = safeDownloadName(file.value?.name || 'image', suffix, outFormat)
+    const blurred = bgMode.value === 'blur' ? await exportBlur(image, bgBlur.value) : undefined
+    signal.throwIfAborted()
+    const canvas = canvas2d(image.width, image.height)
+    try {
+      renderComposite(canvas, image, alpha, blurred, forceWhite)
+      const blob = await encodeRaster(canvas, outFormat, q)
+      signal.throwIfAborted()
+      downloadBlob(blob, name)
+      estimatedSize.value = formatBytes(blob.size)
+      message.value = `${outFormat.toUpperCase()} · ${image.width} × ${image.height} px · ${formatBytes(blob.size)}`
+    } finally {
+      canvas.width = 0
+    }
   })
 }
 
@@ -1212,6 +1273,8 @@ watch([bgMode, bgColor, bgFit, bgOffsetX, bgOffsetY, bgBlur, comparing, holdingO
   }
   if (source.value) schedulePaint()
 })
+
+watch([bgMode, bgBlur], () => void updatePreviewBlur())
 
 onMounted(() => {
   wasmSupported.value = isWasmSupported()
