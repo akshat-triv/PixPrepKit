@@ -42,14 +42,21 @@ export function createBlurClient() {
   }
 
   return {
-    /** Takes ownership of `rgba`: its buffer is moved to the worker and is empty afterwards. */
-    async blur(rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number, sigma: number) {
+    /** Takes ownership of `rgba` (and optional `mask`): their buffers are moved to the worker and empty afterwards. */
+    async blur(
+      rgba: Uint8ClampedArray<ArrayBuffer>,
+      width: number,
+      height: number,
+      sigma: number,
+      mask?: Uint8ClampedArray<ArrayBuffer>,
+    ) {
       const active = ensureWorker()
       const id = ++serial
       return new Promise<ImageData>((resolve, reject) => {
         pending.set(id, { width, height, resolve, reject })
         try {
-          active.postMessage({ id, rgba, width, height, sigma } satisfies BlurRequest, [rgba.buffer])
+          const transfer: Transferable[] = mask ? [rgba.buffer, mask.buffer] : [rgba.buffer]
+          active.postMessage({ id, rgba, mask, width, height, sigma } satisfies BlurRequest, transfer)
         } catch {
           pending.delete(id)
           reject(new Error('Blur failed'))

@@ -234,9 +234,11 @@ function difference(a: Picture, b: Picture) {
   return { max, mean: total / a.data.length }
 }
 
-/** What the export should be: the untouched source through its mask, over the blurred source. */
+/** What the export should be: the untouched source through its mask, over the mask-weighted blurred source. */
 function compose(source: Picture, alpha: Picture, sigma: number): Picture {
-  const back = blurRgba(source.data.slice(), source.width, source.height, sigma)
+  const mask = new Uint8ClampedArray(source.width * source.height)
+  for (let i = 0; i < mask.length; i++) mask[i] = alpha.data[i * 4 + 3]!
+  const back = blurRgba(source.data.slice(), source.width, source.height, sigma, mask)
   const data = new Uint8ClampedArray(back.length)
   for (let i = 0; i < data.length; i += 4) {
     const fa = alpha.data[i + 3]! / 255
@@ -384,19 +386,42 @@ for (const type of ['image/png', 'image/webp'] as const) {
   })
 }
 
-test('switching modes keeps the mask and brush edits, and brush edits reuse the blur', async ({ page }) => {
+test('blur does not bleed subject colour into the background', async ({ page }) => {
+  await open(page)
+  const sky = [187, 228, 252, 255]
+  await choose(page, subject({ checks: ['#bbe4fc', '#bbe4fc'] }))
+  await page.getByRole('tab', { name: 'Manual' }).click()
+  await page.getByLabel('Remove colour HEX').fill('#bbe4fc')
+  await expect(downloadButton(page)).toBeEnabled()
+  await mode(page, 'Blur')
+  for (const value of [12, 30]) {
+    await intensity(page, value)
+    const out = await exported(page)
+    expect(lowestAlpha(out)).toBe(255)
+    // Pixels 1–20 px outside the orange subject stay pure sky with no orange glow.
+    for (const [x, y] of [[199, 300], [190, 300], [600, 300], [610, 300], [400, 149], [400, 450]]) {
+      const actual = at(out, x!, y!)
+      for (let c = 0; c < 4; c++) expect(Math.abs(actual[c]! - sky[c]!)).toBeLessThanOrEqual(2)
+    }
+    expect(at(out, 400, 300)).toEqual(ORANGE)
+  }
+})
+
+test('switching modes keeps the mask and brush edits, and mode switches reuse the blur', async ({ page }) => {
   await open(page)
   await choose(page, subject())
   await manual(page)
   await mode(page, 'Blur')
   await expect.poll(async () => detail(await decode(page))).toBeLessThan(1)
-  const before = await posts(page)
+  const beforeBrush = await posts(page)
 
   await page.getByRole('button', { name: 'Erase brush (B)' }).click()
   const box = (await page.locator('#preview').boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect.poll(async () => posts(page)).toBeGreaterThan(beforeBrush)
   const blur = await exported(page)
   expect(lowestAlpha(blur)).toBe(255)
+  const afterBrush = await posts(page)
   await mode(page, 'Transparent')
   const clear = await exported(page)
   expect(at(clear, 400, 300)[3]).toBe(0)
@@ -415,8 +440,8 @@ test('switching modes keeps the mask and brush edits, and brush edits reuse the 
     await mode(page, 'Transparent')
     expect(difference(await exported(page), clear).max).toBe(0)
   }
-  // This image is exported from the preview's blur, so neither edits nor switching repeat it.
-  expect(await posts(page)).toBe(before)
+  // Mode switches without mask changes reuse the cached blur.
+  expect(await posts(page)).toBe(afterBrush)
   await page.getByRole('button', { name: 'Undo (Ctrl+Z)' }).click()
   expect(at(await exported(page), 400, 300)).toEqual(ORANGE)
 })

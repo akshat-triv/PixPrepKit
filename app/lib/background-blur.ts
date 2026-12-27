@@ -48,10 +48,20 @@ function boxPass(
 /**
  * Blur straight-alpha RGBA in place. Samples outside the image repeat the nearest edge pixel, so an
  * opaque image stays opaque. Colour is weighted by alpha, so hidden colour in clear pixels never shows.
+ * When `fgAlpha` is given, foreground pixels are excluded from the colour average so the subject does
+ * not glow into the blurred background, while the source alpha is preserved.
  */
-export function blurRgba(data: Uint8ClampedArray, width: number, height: number, sigma: number) {
-  if (![width, height].every((n) => Number.isInteger(n) && n > 0) || data.length !== width * height * 4)
+export function blurRgba(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  sigma: number,
+  fgAlpha?: Uint8ClampedArray,
+) {
+  const pixels = width * height
+  if (![width, height].every((n) => Number.isInteger(n) && n > 0) || data.length !== pixels * 4)
     throw new RangeError('Invalid blur dimensions.')
+  if (fgAlpha && fgAlpha.length !== pixels) throw new RangeError('Invalid blur mask dimensions.')
   if (!Number.isFinite(sigma) || sigma < 0) throw new RangeError('Invalid blur intensity.')
   if (sigma === 0) return data
 
@@ -70,24 +80,63 @@ export function blurRgba(data: Uint8ClampedArray, width: number, height: number,
     }
   }
 
-  // Rows: straight alpha in, premultiplied out.
+  // Only blur source alpha separately when a foreground mask is given AND the source has transparency.
+  let blurredAlpha: Uint8ClampedArray | undefined
+  if (fgAlpha) {
+    let hasTransparency = false
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i]! < 255) {
+        hasTransparency = true
+        break
+      }
+    }
+    if (hasTransparency) {
+      blurredAlpha = new Uint8ClampedArray(pixels)
+      for (let y = 0; y < height; y++) {
+        const row = y * width
+        for (let x = 0; x < width; x++) line[x] = data[(row + x) * 4 + 3]!
+        blurLine(width, 1)
+        for (let x = 0; x < width; x++) blurredAlpha[row + x] = line[x]!
+      }
+      for (let x = 0; x < width; x += COLUMN_BLOCK) {
+        const lanes = Math.min(COLUMN_BLOCK, width - x)
+        for (let y = 0; y < height; y++) {
+          const from = y * width + x
+          const to = y * lanes
+          for (let c = 0; c < lanes; c++) line[to + c] = blurredAlpha[from + c]!
+        }
+        blurLine(height, lanes)
+        for (let y = 0; y < height; y++) {
+          const from = y * lanes
+          const to = y * width + x
+          for (let c = 0; c < lanes; c++) blurredAlpha[to + c] = line[from + c]!
+        }
+      }
+    }
+  }
+
+  // Rows: straight alpha in, weighted premultiplied out.
   for (let y = 0; y < height; y++) {
     const row = y * width * 4
-    for (let i = 0; i < width * 4; i += 4) {
-      const alpha = data[row + i + 3]!
-      const weight = alpha / 255
+    const maskRow = y * width
+    for (let x = 0; x < width; x++) {
+      const i = x * 4
+      const srcA = data[row + i + 3]!
+      const weightByte = fgAlpha ? Math.max(0, srcA - fgAlpha[maskRow + x]!) : srcA
+      const weight = weightByte / 255
       line[i] = data[row + i]! * weight
       line[i + 1] = data[row + i + 1]! * weight
       line[i + 2] = data[row + i + 2]! * weight
-      line[i + 3] = alpha
+      line[i + 3] = weightByte
     }
     blurLine(width, 4)
     for (let i = 0; i < width * 4; i++) data[row + i] = line[i]!
   }
 
-  // Columns: premultiplied in, straight alpha out.
+  // Columns: weighted premultiplied in, straight alpha out.
   for (let x = 0; x < width; x += COLUMN_BLOCK) {
-    const lanes = Math.min(COLUMN_BLOCK, width - x) * 4
+    const cols = Math.min(COLUMN_BLOCK, width - x)
+    const lanes = cols * 4
     for (let y = 0; y < height; y++) {
       const from = (y * width + x) * 4
       const to = y * lanes
@@ -97,13 +146,15 @@ export function blurRgba(data: Uint8ClampedArray, width: number, height: number,
     for (let y = 0; y < height; y++) {
       const from = y * lanes
       const to = (y * width + x) * 4
-      for (let c = 0; c < lanes; c += 4) {
-        const alpha = line[from + c + 3]!
-        const scale = alpha > 0 ? 255 / alpha : 0
+      const alphaRow = y * width + x
+      for (let col = 0; col < cols; col++) {
+        const c = col * 4
+        const weight = line[from + c + 3]!
+        const scale = weight > 0 ? 255 / weight : 0
         data[to + c] = line[from + c]! * scale
         data[to + c + 1] = line[from + c + 1]! * scale
         data[to + c + 2] = line[from + c + 2]! * scale
-        data[to + c + 3] = alpha
+        data[to + c + 3] = fgAlpha ? (blurredAlpha ? blurredAlpha[alphaRow + col]! : 255) : weight
       }
     }
   }

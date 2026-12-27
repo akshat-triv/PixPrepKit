@@ -93,4 +93,55 @@ test('invalid input is rejected', () => {
   expect(() => blurRgba(new Uint8ClampedArray(8), 3, 1, 2)).toThrow(RangeError)
   expect(() => blurRgba(new Uint8ClampedArray(4), 1, 1, Number.NaN)).toThrow(RangeError)
   expect(() => blurRgba(new Uint8ClampedArray(4), 1, 1, -1)).toThrow(RangeError)
+  expect(() => blurRgba(new Uint8ClampedArray(16), 2, 2, 2, new Uint8ClampedArray(3))).toThrow(RangeError)
+})
+
+test('a foreground mask excludes subject colour from the blurred background', () => {
+  const sky: Rgba = [187, 228, 252, 255]
+  const orange: Rgba = [255, 102, 0, 255]
+  const isSubject = (x: number, y: number) => x >= 20 && x < 40 && y >= 20 && y < 40
+  const mask = new Uint8ClampedArray(60 * 60)
+  for (let y = 0; y < 60; y++) for (let x = 0; x < 60; x++) mask[y * 60 + x] = isSubject(x, y) ? 255 : 0
+
+  for (const sigma of [2, 12, 30]) {
+    const data = blurRgba(
+      image(60, 60, (x, y) => (isSubject(x, y) ? orange : sky)),
+      60,
+      60,
+      sigma,
+      mask,
+    )
+    // Background pixels right next to the subject stay pure sky with no orange bleed.
+    for (const [x, y] of [[19, 30], [40, 30], [30, 19], [30, 40], [0, 0], [59, 59]]) {
+      const actual = pixel(data, 60, x!, y!)
+      for (let c = 0; c < 4; c++) expect(Math.abs(actual[c]! - sky[c]!)).toBeLessThanOrEqual(1)
+    }
+    for (let i = 3; i < data.length; i += 4) expect(data[i]).toBe(255)
+  }
+})
+
+test('a masked source with real transparency preserves blurred alpha without subject bleed', () => {
+  const mask = new Uint8ClampedArray(80 * 20)
+  for (let y = 0; y < 20; y++) for (let x = 60; x < 80; x++) mask[y * 80 + x] = 255
+  const data = blurRgba(
+    image(80, 20, (x) => (x < 30 ? [0, 255, 0, 0] : x < 60 ? [0, 0, 255, 255] : [255, 0, 0, 255])),
+    80,
+    20,
+    4,
+    mask,
+  )
+  // Transparent region stays transparent; blue background near red subject has no red bleed.
+  expect(pixel(data, 80, 0, 10)[3]).toBe(0)
+  expect(pixel(data, 80, 59, 10)).toEqual([0, 0, 255, 255])
+  const boundary = pixel(data, 80, 30, 10)
+  expect(boundary[3]).toBeGreaterThan(100)
+  expect(boundary[3]).toBeLessThan(160)
+  expect(boundary[0]).toBe(0)
+  expect(boundary[1]).toBe(0)
+})
+
+test('a full-foreground mask produces valid pixels without NaN', () => {
+  const mask = new Uint8ClampedArray(20 * 20).fill(255)
+  const data = blurRgba(image(20, 20, () => [255, 102, 0, 255]), 20, 20, 12, mask)
+  for (let i = 3; i < data.length; i += 4) expect(data[i]).toBe(255)
 })

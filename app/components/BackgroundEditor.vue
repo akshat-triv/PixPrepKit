@@ -149,9 +149,10 @@ let previewFgData: ImageData | undefined
 let paintRaf = 0
 let paintedImage: ImageData | undefined
 
-// Blurred copy of the original at preview size. It depends only on the image and intensity, never on the mask.
+// Blurred copy of the original at preview size, keyed by intensity and mask version.
 const blurClient = createBlurClient()
-let previewBlur: { intensity: number; pixels: ImageData } | undefined
+let maskVersion = 0
+let previewBlur: { intensity: number; maskVersion: number; pixels: ImageData } | undefined
 let previewBlurBusy = false
 let previewBlurWarned = false
 
@@ -258,6 +259,8 @@ function recomputeEffectiveMask() {
     return
   }
   effectiveMask.value = refineMask(baseMask.value, source.value.width, source.value.height, refine)
+  maskVersion++
+  if (!painting.value) void updatePreviewBlur()
 }
 
 function schedulePaint() {
@@ -382,18 +385,39 @@ function previewPixels(image: ImageData) {
   return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
 }
 
-/** Blur the preview for the current intensity. One request runs at a time and then catches up with the slider. */
+/** Mask at preview size, in a buffer the blur worker can take over. */
+function previewMask(alpha: Uint8ClampedArray, sw: number, sh: number, w: number, h: number) {
+  if (w === sw && h === sh) return new Uint8ClampedArray(alpha)
+  const out = new Uint8ClampedArray(w * h)
+  const sxRatio = sw / w
+  const syRatio = sh / h
+  for (let y = 0; y < h; y++) {
+    const sy = Math.min(sh - 1, Math.floor(y * syRatio))
+    const srcRow = sy * sw
+    const dstRow = y * w
+    for (let x = 0; x < w; x++) {
+      out[dstRow + x] = alpha[srcRow + Math.min(sw - 1, Math.floor(x * sxRatio))]!
+    }
+  }
+  return out
+}
+
+/** Blur the preview for the current intensity and mask. One request runs at a time and catches up with changes. */
 async function updatePreviewBlur() {
   const image = source.value
+  const alpha = effectiveMask.value
   const intensity = bgBlur.value
-  if (bgMode.value !== 'blur' || !image || !previewOrigCanvas || decoding.value || previewBlurBusy) return
-  if (previewBlur?.intensity === intensity) return
+  const version = maskVersion
+  if (bgMode.value !== 'blur' || !image || !alpha || !previewOrigCanvas || decoding.value || painting.value || previewBlurBusy)
+    return
+  if (previewBlur?.intensity === intensity && previewBlur.maskVersion === version) return
   previewBlurBusy = true
   let failed = false
   try {
     const { width, height } = previewOrigCanvas
-    const pixels = await blurClient.blur(previewPixels(image), width, height, intensity * previewScale)
-    if (source.value === image) previewBlur = { intensity, pixels }
+    const mask = previewMask(alpha, image.width, image.height, width, height)
+    const pixels = await blurClient.blur(previewPixels(image), width, height, intensity * previewScale, mask)
+    if (source.value === image) previewBlur = { intensity, maskVersion: version, pixels }
   } catch (error) {
     failed = !(error instanceof DOMException && error.name === 'AbortError')
     if (failed && !previewBlurWarned) {
@@ -403,16 +427,23 @@ async function updatePreviewBlur() {
   } finally {
     previewBlurBusy = false
     if (source.value) schedulePaint()
-    // After a failure, wait for a new intensity instead of repeating the same request.
-    if (!failed || bgBlur.value !== intensity) void updatePreviewBlur()
+    // After a failure, wait for a new intensity or mask instead of repeating the same request.
+    if (!failed || bgBlur.value !== intensity || maskVersion !== version) void updatePreviewBlur()
   }
 }
 
-/** Full-size blurred original for export, always computed from the untouched source. */
-async function exportBlur(image: ImageData, intensity: number) {
-  if (previewScale === 1 && previewBlur?.intensity === intensity) return previewBlur.pixels
+/** Full-size blurred original for export, always computed from the untouched source and current mask. */
+async function exportBlur(image: ImageData, alpha: Uint8ClampedArray, intensity: number, version: number) {
+  if (previewScale === 1 && previewBlur?.intensity === intensity && previewBlur.maskVersion === version)
+    return previewBlur.pixels
   try {
-    return await blurClient.blur(new Uint8ClampedArray(image.data), image.width, image.height, intensity)
+    return await blurClient.blur(
+      new Uint8ClampedArray(image.data),
+      image.width,
+      image.height,
+      intensity,
+      new Uint8ClampedArray(alpha),
+    )
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ImageError(BLUR_EXPORT_FAILED)
@@ -933,6 +964,7 @@ function onStagePointerUp(event: PointerEvent) {
     }
     strokeBeforeSnapshot = undefined
     describeMask()
+    void updatePreviewBlur()
   }
 }
 
@@ -1161,12 +1193,13 @@ async function download() {
   await run(async ({ signal }) => {
     const image = source.value!
     const alpha = new Uint8ClampedArray(effectiveMask.value!)
+    const version = maskVersion
     const outFormat = format.value
     const forceWhite = outFormat === 'jpeg' && bgMode.value === 'transparent'
     const q = showQuality.value ? quality.value / 100 : 0.92
     const suffix = bgMode.value === 'transparent' && !forceWhite ? '-no-bg' : '-bg-replaced'
     const name = safeDownloadName(file.value?.name || 'image', suffix, outFormat)
-    const blurred = bgMode.value === 'blur' ? await exportBlur(image, bgBlur.value) : undefined
+    const blurred = bgMode.value === 'blur' ? await exportBlur(image, alpha, bgBlur.value, version) : undefined
     signal.throwIfAborted()
     const canvas = canvas2d(image.width, image.height)
     try {
