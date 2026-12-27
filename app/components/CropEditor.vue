@@ -45,6 +45,7 @@ const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 const { canUndo, canRedo, clear: clearHistory, record, undo: undoHistory, redo: redoHistory } = useCropHistory()
 const workspace = ref<{ canvas?: HTMLCanvasElement; measure: () => void }>()
 const file = shallowRef<File>()
@@ -392,6 +393,11 @@ function reset() {
   })
 }
 
+function startOver() {
+  reset()
+  void chrome.value?.focusPicker()
+}
+
 /** Full-size crop on its own canvas. Runs synchronously, so the session bitmap cannot close partway through. */
 function renderCrop(bitmap: ImageBitmap) {
   const transformed = applyTransforms(bitmap, { w: bitmap.width, h: bitmap.height }, rotation.value, flipH.value, flipV.value)
@@ -481,6 +487,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     :loaded="loaded"
     :summary="summary"
     :status="message"
@@ -489,7 +496,7 @@ onBeforeUnmount(() => {
     :download-disabled="downloadDisabled"
     primary-label="Download cropped image"
     @sample="sample"
-    @reset="reset"
+    @reset="startOver"
     @submit="download"
   >
     <template #preview>

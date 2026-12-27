@@ -79,6 +79,7 @@ const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 const { items, replace, add, remove, clear: clearQueue } = useImageQueue(20)
 const history = useCombineHistory<CombineSnapshot>(cloneSnapshot, sameSnapshot)
 const workspace = ref<{ canvas?: HTMLCanvasElement; measure: () => void }>()
@@ -401,6 +402,7 @@ function resetWorkspace(restore: boolean) {
 
 function reset() {
   resetWorkspace(true)
+  void chrome.value?.focusPicker()
 }
 
 function ensureAdjust(id: string) {
@@ -880,6 +882,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     multiple
     :loaded="loaded"
     :summary="summary"

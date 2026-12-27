@@ -45,6 +45,7 @@ const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 
 const decoding = ref(false)
 
@@ -1181,6 +1182,11 @@ function reset() {
   clear()
 }
 
+function startOver() {
+  reset()
+  void chrome.value?.focusPicker()
+}
+
 async function download() {
   // Let setting watchers queue their rebuild, then wait for the newest one.
   await nextTick()
@@ -1236,6 +1242,8 @@ function onKeyDown(event: KeyboardEvent) {
   if (mod) return
 
   if (event.code === 'Space') {
+    // Space activates a control reached with the keyboard. Elsewhere it pans.
+    if ((event.target as HTMLElement).closest?.('button:focus-visible, summary:focus-visible')) return
     event.preventDefault()
     spacePressed.value = true
     return
@@ -1332,6 +1340,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     :loaded="loaded"
     :summary="summary"
     :status="statusText"
@@ -1340,7 +1349,7 @@ onBeforeUnmount(() => {
     :download-disabled="emptyMask || aiRunning"
     :empty-hint="EMPTY_HINT"
     @sample="sample"
-    @reset="reset"
+    @reset="startOver"
     @submit="download"
   >
     <template #preview>

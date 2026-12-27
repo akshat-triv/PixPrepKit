@@ -32,6 +32,7 @@ const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 const { items, replace, add, remove, clear: clearQueue } = useImageQueue(PDF_MAX_PAGES)
 const stage = ref<HTMLElement>()
 const paper = ref<PdfPaper>(PDF_DEFAULTS.paper)
@@ -235,7 +236,7 @@ function resetWorkspace(restoreSettings = true) {
   clear()
   void nextTick(() => {
     resetting.value = false
-    document.querySelector<HTMLButtonElement>('[data-pick="tool"]')?.focus()
+    void chrome.value?.focusPicker()
   })
 }
 
@@ -431,6 +432,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     multiple
     :loaded="loaded"
     :summary="summary"

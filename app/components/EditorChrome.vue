@@ -13,6 +13,7 @@ defineProps<{
 }>()
 const emit = defineEmits<{ sample: []; reset: []; submit: []; cancel: [] }>()
 const form = ref<HTMLFormElement>()
+const pickButton = ref<HTMLButtonElement>()
 
 function paintRange(input: HTMLInputElement) {
   const min = Number(input.min || 0)
@@ -26,13 +27,24 @@ function paintRanges() {
   form.value?.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(paintRange)
 }
 
+/**
+ * Focuses the visible picker once the empty state has rendered. Does nothing if an image is open by then.
+ * The browser only scrolls when the shorter page would leave the picker out of view.
+ */
+async function focusPicker() {
+  await nextTick()
+  pickButton.value?.focus()
+}
+
+defineExpose({ focusPicker })
+
 onMounted(paintRanges)
 onUpdated(paintRanges)
 </script>
 <template>
   <div v-if="!loaded" class="empty">
     <div class="empty-content">
-      <button class="primary" data-pick="tool">
+      <button ref="pickButton" class="primary" data-pick="tool">
         <SiteIcon name="upload" />Open image{{ multiple ? 's' : '' }}
       </button>
       <p class="soft">

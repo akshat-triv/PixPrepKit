@@ -105,6 +105,7 @@ const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 const { items, add, replace, remove, clear: clearQueue } = useImageQueue(20)
 const { downloadBusy, downloadError, cancelArchive, downloadOutputs } = useBatchDownload()
 const history = useOverlayHistory<Snapshot>(cloneSnapshot, sameSnapshot)
@@ -632,7 +633,7 @@ function reset(restoreFocus = true) {
   }
   nextTick(() => {
     resetting.value = false
-    if (restoreFocus) document.querySelector<HTMLButtonElement>('[data-pick="tool"]')?.focus()
+    if (restoreFocus) void chrome.value?.focusPicker()
   })
 }
 
@@ -903,6 +904,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     multiple
     :loaded="loaded"
     :summary="summary"

@@ -50,6 +50,7 @@ const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 const { items, replace, clear: clearQueue } = useImageQueue(20)
 const { downloadBusy, downloadError, cancelArchive, downloadOutputs } = useBatchDownload()
 const preview = ref<HTMLCanvasElement>()
@@ -400,7 +401,7 @@ function resetWorkspace(restoreSettings = true) {
   clear()
   void nextTick(() => {
     resetting.value = false
-    document.querySelector<HTMLButtonElement>('[data-pick="tool"]')?.focus()
+    void chrome.value?.focusPicker()
   })
 }
 
@@ -604,6 +605,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     multiple
     cancelable
     :loaded="loaded"
