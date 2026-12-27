@@ -90,7 +90,7 @@ const emit = defineEmits<{
       <button
         type="button"
         class="bg-zoom-badge"
-        aria-label="Zoom to 100%"
+        :aria-label="zoomPercent === 100 ? '100%, actual size' : zoomPercent + '%, zoom to 100%'"
         title="Click for 100% actual size"
         @click="emit('zoom-actual')"
       >

@@ -170,7 +170,7 @@ test('uploaded paper cleanup and batch signing stay on device', async ({ page })
     buffer: await inkOnPaper(page),
   })
   await page.getByLabel('Remove paper background').check()
-  await expect(page.getByRole('button', { name: 'Preview image 2' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^2 \S+ .*Preview image 2$/ })).toBeVisible()
   const first = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   const file = await first
@@ -257,7 +257,7 @@ test('position grid stays inside the page and extra images append', async ({ pag
     mimeType: 'image/png',
     buffer: await solid(page, '#113355', 300, 600),
   })
-  await expect(page.getByRole('button', { name: 'Preview image 2' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^2 \S+ .*Preview image 2$/ })).toBeVisible()
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   const download = await pending
@@ -265,7 +265,7 @@ test('position grid stays inside the page and extra images append', async ({ pag
   const { unzipSync } = await import('fflate')
   const entries = unzipSync(new Uint8Array(await (await import('node:fs/promises')).readFile(await download.path())))
   expect(Object.keys(entries).sort()).toEqual(['wide-pixprep-2.png', 'wide-pixprep.png'])
-  await page.getByRole('button', { name: 'Preview image 2' }).click()
+  await page.getByRole('button', { name: /^2 \S+ .*Preview image 2$/ }).click()
   await page.getByLabel('Adjust current image only').check()
   await page.getByRole('radio', { name: 'Top left' }).click()
   await page.getByRole('slider', { name: 'Size', exact: true }).fill('55')

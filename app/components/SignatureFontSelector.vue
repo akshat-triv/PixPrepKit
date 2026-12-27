@@ -15,7 +15,6 @@ const sample = computed(() => props.text.trim() || 'Signature')
         type="button"
         class="signature-font-card"
         :aria-pressed="selected === font.id"
-        :aria-label="font.label"
         @click="selected = font.id as SignatureFontId"
       >
         <span class="signature-font-sample" :style="{ fontFamily: font.stack, color: ink }">{{ sample }}</span>

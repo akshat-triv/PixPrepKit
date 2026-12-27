@@ -9,6 +9,7 @@ import {
   imageListActionLabel,
   imageListMeta,
   imageListMoveLabel,
+  imageListPreviewHint,
   queueItemToListItem,
 } from '../../app/lib/image-list'
 
@@ -50,6 +51,13 @@ test('action labels distinguish pages, duplicates and missing names', () => {
   )
   expect(imageListMoveLabel({ direction: 'up', name: 'b.png', index: 1, noun: 'page' })).toBe('Move page 2 up, b.png')
   expect(duplicateNameInfo(['a.png', 'a.png', 'b.png'], 1)).toEqual({ duplicate: true, occurrence: 2 })
+})
+
+test('preview hints add the action, position and duplicate count', () => {
+  expect(imageListPreviewHint({ index: 1, noun: 'page', duplicate: true, occurrence: 2 })).toBe('Preview page 2')
+  expect(imageListPreviewHint({ index: 0, noun: 'image' })).toBe('Preview image 1')
+  expect(imageListPreviewHint({ index: 3 })).toBe('Preview image')
+  expect(imageListPreviewHint({ index: 3, duplicate: true, occurrence: 2 })).toBe('Preview image (2)')
 })
 
 test('queue adapters keep stable ids and do not use filenames as keys', () => {

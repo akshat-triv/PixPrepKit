@@ -69,6 +69,17 @@ export function imageListActionLabel(options: {
   return options.verb + ' ' + options.name
 }
 
+/** Follows the visible number, filename and details in the select button's accessible name. */
+export function imageListPreviewHint(options: {
+  index: number
+  noun?: string
+  duplicate?: boolean
+  occurrence?: number
+}) {
+  if (options.noun) return 'Preview ' + options.noun + ' ' + (options.index + 1)
+  return options.duplicate ? 'Preview image (' + (options.occurrence || 1) + ')' : 'Preview image'
+}
+
 export function imageListMoveLabel(options: {
   direction: 'up' | 'down'
   name: string

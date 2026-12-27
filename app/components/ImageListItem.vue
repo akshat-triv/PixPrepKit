@@ -3,6 +3,7 @@ import {
   imageListActionLabel,
   imageListMeta,
   imageListMoveLabel,
+  imageListPreviewHint,
   type ImageListItem,
 } from '~/lib/image-list'
 
@@ -64,7 +65,7 @@ const labelBase = computed(() => ({
   duplicate: props.duplicate,
   occurrence: props.occurrence,
 }))
-const selectLabel = computed(() => imageListActionLabel({ verb: 'Preview', ...labelBase.value }))
+const previewHint = computed(() => imageListPreviewHint(labelBase.value))
 const removeLabel = computed(() => imageListActionLabel({ verb: 'Remove', ...labelBase.value }))
 const reorderLabel = computed(() => imageListActionLabel({ verb: 'Reorder', ...labelBase.value }))
 const moveUpLabel = computed(() => imageListMoveLabel({ direction: 'up', ...labelBase.value }))
@@ -104,7 +105,6 @@ const showThumb = computed(() => Boolean(props.item.thumbnailUrl) && !props.item
       :type="selectable ? 'button' : undefined"
       class="image-list-select"
       :disabled="selectable ? itemDisabled && !item.error : undefined"
-      :aria-label="selectable ? selectLabel : undefined"
       :aria-pressed="selectable ? active : undefined"
       :aria-describedby="item.error ? errorId : undefined"
       @click="selectable && !itemDisabled ? emit('select', item.id) : undefined"
@@ -119,6 +119,7 @@ const showThumb = computed(() => Boolean(props.item.thumbnailUrl) && !props.item
         <span v-if="meta" class="image-list-meta">{{ meta }}</span>
         <slot name="meta" :item="item" :index="index" />
       </span>
+      <span v-if="selectable" class="visually-hidden">{{ previewHint }}</span>
     </component>
     <div class="image-list-actions">
       <template v-if="showReorder">

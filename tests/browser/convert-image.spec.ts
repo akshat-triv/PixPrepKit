@@ -225,7 +225,7 @@ test('switching previews keeps conversion settings', async ({ page }) => {
   ])
   await page.getByLabel('Convert to').selectOption('jpeg')
   await page.locator('input[name=quality]').fill('55')
-  await page.getByRole('button', { name: 'Preview two.png' }).click()
+  await page.getByRole('button', { name: /^two\.png .*Preview image$/ }).click()
   await expect(page.getByLabel('Convert to')).toHaveValue('jpeg')
   await expect(page.locator('input[name=quality]')).toHaveValue('55')
 })
@@ -344,7 +344,7 @@ test('removing images updates the batch, preview and ZIP contents', async ({ pag
     { name: 'three.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(16, 12)) },
     { name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(12, 10, { truncate: true })) },
   ])
-  await page.getByRole('button', { name: 'Preview two.png' }).click()
+  await page.getByRole('button', { name: /^two\.png .*Preview image$/ }).click()
   await page.getByRole('button', { name: 'Remove two.png' }).click()
   await expect(page.locator('.item')).toHaveCount(3)
   await expect(page.locator('.item.selected')).toContainText('three.png')
@@ -479,7 +479,7 @@ test('convert layout stays usable at representative widths', async ({ page }) =>
       { name: 'pair.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(10, 10)) },
     ])
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    await expect(page.getByRole('button', { name: 'Preview ' + longName })).toBeVisible()
+    await expect(page.getByRole('button', { name: new RegExp('^' + longName + ' .*Preview image$') })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Remove ' + longName })).toBeVisible()
     await page.getByRole('button', { name: 'Remove ' + longName }).focus()
     await expect(page.getByRole('button', { name: 'Remove ' + longName })).toBeFocused()
