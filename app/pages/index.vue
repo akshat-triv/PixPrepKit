@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { publicPath } from '~/config/pages'
-import { TOOL_ICON_SIZES, tools, type Tool } from '~/config/tools'
+import { tools, type Tool } from '~/config/tools'
 import { stage, forget } from '~/lib/handoff'
 import { IMAGE_COPY, rejectionMessage } from '~/lib/image-copy'
 import { limits } from '~/lib/image-math'
@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="choices">
           <button v-for="tool in options" :key="tool.slug" class="menu-link" @click="choose(tool)">
-            <img :src="tool.image" :srcset="tool.imageSet" :sizes="TOOL_ICON_SIZES" width="28" height="28" alt="" decoding="async">{{ tool.name }}
+            <img :src="tool.image" width="28" height="28" alt="" decoding="async">{{ tool.name }}
           </button>
         </div>
       </div>

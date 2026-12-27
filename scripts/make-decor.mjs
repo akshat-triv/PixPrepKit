@@ -9,11 +9,7 @@ import { chromium } from '@playwright/test'
 const source = 'public/assets/'
 const target = source + 'decor/'
 const photos = ['print-0', 'print-1', 'print-2', 'print-3', 'mandarin']
-const icons = Array.from({ length: 8 }, (_, i) => 'tool-' + i)
-const jobs = [
-  ...photos.map((name) => ({ name, widths: [160, 288, 400], quality: 0.86 })),
-  ...icons.map((name) => ({ name, widths: [80, 112], quality: 0.9 })),
-]
+const jobs = photos.map((name) => ({ name, widths: [160, 288, 400], quality: 0.8 }))
 
 await mkdir(target, { recursive: true })
 const browser = await chromium.launch({ executablePath: process.env.PIX_CHROMIUM || undefined })
@@ -25,11 +21,13 @@ try {
       const encoded = await page.evaluate(async ({ original, width, quality }) => {
         const blob = await (await fetch('data:image/webp;base64,' + original)).blob()
         const full = await createImageBitmap(blob)
-        const height = Math.round((full.height * width) / full.width)
-        const small = await createImageBitmap(full, { resizeWidth: width, resizeHeight: height, resizeQuality: 'high' })
+        const scale = width / Math.max(full.width, full.height)
+        const targetWidth = Math.round(full.width * scale)
+        const targetHeight = Math.round(full.height * scale)
+        const small = await createImageBitmap(full, { resizeWidth: targetWidth, resizeHeight: targetHeight, resizeQuality: 'high' })
         const canvas = document.createElement('canvas')
-        canvas.width = width
-        canvas.height = height
+        canvas.width = targetWidth
+        canvas.height = targetHeight
         canvas.getContext('2d').drawImage(small, 0, 0)
         return canvas.toDataURL('image/webp', quality).split(',')[1]
       }, { original, width, quality })

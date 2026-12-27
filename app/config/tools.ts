@@ -9,11 +9,8 @@ export function decorSet(name: string, widths: number[], original: number) {
 export const tools = items.map(item => ({
   ...item,
   path: publicPath('/' + item.slug),
-  image: '/assets/tool-' + item.index + '.webp',
-  imageSet: decorSet('tool-' + item.index, [80, 112], 160)
+  image: '/assets/tool-' + item.index + '.webp'
 }))
-/** Cards, menus and the tool dialog share one value so they reuse the same download. */
-export const TOOL_ICON_SIZES = '(max-width: 600px) 37px, 50px'
 export type Tool = typeof tools[number]
 export type ToolSlug = Tool['slug']
 

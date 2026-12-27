@@ -30,7 +30,7 @@ onBeforeUnmount(() => {
   <section id="workspace" class="wrap">
     <NuxtLink class="back-tools" :to="publicPath('/#tools')"><SiteIcon name="tiles" />All tools</NuxtLink>
     <div class="tool-head">
-      <img width="58" height="58" :src="tool.image" :srcset="tool.imageSet" sizes="58px" alt="">
+      <img width="58" height="58" :src="tool.image" alt="">
       <h1>{{ tool.name }}</h1>
       <p>{{ copy.description }}</p>
     </div>
