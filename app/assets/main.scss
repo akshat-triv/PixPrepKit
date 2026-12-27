@@ -2125,15 +2125,15 @@ p.error {
   position: absolute;
   padding: 3px 7px;
   border-radius: 6px;
+  /* Only the background is translucent, so the text stays readable over any image. */
   background: rgb(20 20 20 / 78%);
   color: #fff;
   font-size: 0.75rem;
   letter-spacing: -0.02em;
   white-space: nowrap;
-  opacity: 0.55;
 }
 .crop-badge.active {
-  opacity: 1;
+  background: rgb(20 20 20 / 90%);
 }
 .crop-help,
 .crop-lock {
