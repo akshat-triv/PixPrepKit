@@ -306,7 +306,7 @@ test('invalid files do not affect conversion control availability', async ({ pag
   await page.getByLabel('Convert to').selectOption('jpeg')
   await page.getByLabel('Keep the original file when it is already the selected format').check()
   await expect(page.locator('input[name=quality]')).toBeDisabled()
-  await expect(page.getByText('This image appears to be damaged or unreadable.')).toBeVisible()
+  await expect(page.getByText("This image couldn't be opened. It may be damaged or incomplete. Try another file.")).toBeVisible()
 })
 
 test('specific validation messages stay visible and removable', async ({ page }) => {
@@ -317,12 +317,12 @@ test('specific validation messages stay visible and removable', async ({ page })
     { name: 'notes.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a-not-supported') },
     { name: 'ok.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(10, 10)) },
   ])
-  await expect(page.getByText('This file is empty. Please select another image.')).toHaveCount(1)
-  await expect(page.getByText("Animated images aren't supported. Please select a still image.")).toHaveCount(1)
-  await expect(page.getByText('Only JPG, PNG and WebP images are supported.')).toHaveCount(1)
+  await expect(page.getByText("This file is empty. Choose a valid image.")).toHaveCount(1)
+  await expect(page.getByText("Animated images aren't supported. Choose a still JPG, PNG or WebP image.")).toHaveCount(1)
+  await expect(page.getByText("This file format isn't supported. Choose a JPG, PNG or WebP image.")).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Remove empty.png' })).toBeVisible()
   await page.getByRole('button', { name: 'Remove empty.png' }).click()
-  await expect(page.getByText('This file is empty. Please select another image.')).toHaveCount(0)
+  await expect(page.getByText("This file is empty. Choose a valid image.")).toHaveCount(0)
   await expect(page.locator('.item')).toHaveCount(3)
 
   await page.getByRole('button', { name: 'Start over' }).click()
@@ -331,7 +331,7 @@ test('specific validation messages stay visible and removable', async ({ page })
     mimeType: 'image/png',
     buffer: Buffer.from(pngBytes(12, 10, { truncate: true })),
   })
-  await expect(page.getByText('This image appears to be damaged or unreadable.')).toBeVisible()
+  await expect(page.getByText("This image couldn't be opened. It may be damaged or incomplete. Try another file.")).toBeVisible()
   await expect(page.locator('#preview')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeDisabled()
 })
@@ -372,7 +372,7 @@ test('removing images updates the batch, preview and ZIP contents', async ({ pag
 
   await page.getByRole('button', { name: 'Remove two.png' }).click()
   await expect(page.locator('.item')).toHaveCount(1)
-  await expect(page.getByText('This image appears to be damaged or unreadable.')).toBeVisible()
+  await expect(page.getByText("This image couldn't be opened. It may be damaged or incomplete. Try another file.")).toBeVisible()
   await expect(page.locator('#preview')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Remove bad.png' }).click()

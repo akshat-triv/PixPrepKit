@@ -8,8 +8,8 @@ import {
   publicMessage,
   revokePreviewUrl,
   safeDownloadName,
-  sniffFormat,
 } from '~/lib/image-io'
+import { mixedBatchMessage } from '~/lib/image-copy'
 import { queueItemToListItem } from '~/lib/image-list'
 import {
   PDF_COPY,
@@ -20,7 +20,6 @@ import {
   marginFieldError,
   parseMarginInput,
   pdfCapacityMessage,
-  pdfFriendlyUploadError,
   pdfPageCaption,
   pdfPageLayout,
   validatePdfMargin,
@@ -44,7 +43,6 @@ const marginTouched = ref(false)
 const selectedId = ref('')
 const resetting = ref(false)
 const hasResult = ref(false)
-const itemErrors = ref<Record<string, string>>({})
 const pageUrls = ref<Record<string, string>>({})
 const liveMessage = ref('')
 const stageSize = reactive({ w: 0, h: 0 })
@@ -126,25 +124,7 @@ const settingsKey = computed(() =>
 )
 
 function itemError(item: (typeof items.value)[number]) {
-  return itemErrors.value[item.id] || item.error || ''
-}
-
-async function sniffFile(file: File) {
-  if (file.size < 12) return undefined
-  try {
-    return sniffFormat(new Uint8Array(await file.slice(0, 16).arrayBuffer()))
-  } catch {
-    return undefined
-  }
-}
-
-async function classifyErrors() {
-  const next: Record<string, string> = {}
-  for (const item of items.value) {
-    if (!item.error) continue
-    next[item.id] = pdfFriendlyUploadError(item.file.size, item.error, await sniffFile(item.file))
-  }
-  itemErrors.value = next
+  return item.error || ''
 }
 
 function revokePageUrls(ids?: string[]) {
@@ -229,7 +209,6 @@ function resetWorkspace(restoreSettings = true) {
   revokePageUrls()
   clearQueue()
   selectedId.value = ''
-  itemErrors.value = {}
   hasResult.value = false
   liveMessage.value = ''
   if (restoreSettings) restoreDefaults()
@@ -255,24 +234,22 @@ async function load(files: File[], append = false) {
   }
   const keepId = selectedId.value
   const id = job.start()
-  selected()
-  invalidateResult()
+  if (state.value === 'processing') selected()
   try {
-    if (append) await add(files, job.signal)
-    else await replace(files, job.signal)
+    const added = append ? await add(files, job.signal) : await replace(files, job.signal, true)
     if (!stillCurrent(id)) return
-    await classifyErrors()
+    invalidateResult()
     syncPageUrls()
-    if (!stillCurrent(id)) return
     const kept = items.value.find((item) => item.id === keepId)
     const first = kept || items.value.find((item) => !item.error) || items.value[0]
     selectedId.value = first?.id || ''
     selected()
+    const notice = mixedBatchMessage(added, true)
+    if (notice) warn(notice)
     await nextTick()
     bindStage()
   } catch (error) {
     if (!stillCurrent(id)) return
-    if (!append) resetWorkspace(false)
     warn(publicMessage(error))
   }
 }
@@ -322,7 +299,6 @@ async function removeItem(id: string) {
   const remaining = items.value.filter((item) => item.id !== id)
   const wasSelected = selectedId.value === id
   remove(id)
-  itemErrors.value = Object.fromEntries(Object.entries(itemErrors.value).filter(([key]) => key !== id))
   revokePageUrls(remaining.map((item) => item.id))
   invalidateResult()
   liveMessage.value = 'Removed page ' + (index + 1) + '.'

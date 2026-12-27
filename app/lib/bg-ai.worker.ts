@@ -1,3 +1,4 @@
+import { classifyAiFailure, type AiPhase } from './bg-ai-copy'
 import { postprocessU2Net, preprocessU2Net, U2NET_SIZE } from './background-mask'
 
 const MODEL_URL = '/assets/models/u2netp-v1.onnx'
@@ -23,6 +24,7 @@ type WorkerRequest = RunRequest | DisposeRequest
 
 let ortMod: OrtModule | undefined
 let session: OrtSession | undefined
+let phase: AiPhase = 'run'
 
 async function fetchModelWithProgress(id: number): Promise<Uint8Array> {
   const response = await fetch(MODEL_URL, { cache: 'force-cache' })
@@ -56,6 +58,7 @@ async function fetchModelWithProgress(id: number): Promise<Uint8Array> {
 
 async function ensureSession(id: number): Promise<{ ort: OrtModule; session: OrtSession }> {
   if (ortMod && session) return { ort: ortMod, session }
+  phase = 'download'
   self.postMessage({ type: 'stage', id, stage: 'loading' })
   const ort = await import('onnxruntime-web/wasm')
   ort.env.wasm.wasmPaths = WASM_PATH
@@ -63,6 +66,7 @@ async function ensureSession(id: number): Promise<{ ort: OrtModule; session: Ort
   ort.env.wasm.proxy = false
 
   const modelBytes = await fetchModelWithProgress(id)
+  phase = 'start'
   const created = await ort.InferenceSession.create(modelBytes, {
     executionProviders: ['wasm'],
     graphOptimizationLevel: 'all',
@@ -90,6 +94,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
 
   try {
     const { ort, session: active } = await ensureSession(id)
+    phase = 'run'
     self.postMessage({ type: 'stage', id, stage: 'inferring' })
 
     const inputData = preprocessU2Net(rgba, width, height)
@@ -109,8 +114,8 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     self.postMessage({ type: 'stage', id, stage: 'preparing' })
     self.postMessage({ type: 'result', id, probMask, width: U2NET_SIZE, height: U2NET_SIZE }, [probMask.buffer])
   } catch (error) {
-    const msg = error instanceof Error ? error.message : 'AI background removal failed.'
-    self.postMessage({ type: 'error', id, error: msg })
+    const detail = error instanceof Error ? error.name + ': ' + error.message : String(error)
+    self.postMessage({ type: 'error', id, code: classifyAiFailure(phase, error), detail })
   } finally {
     try {
       inputTensor?.dispose()

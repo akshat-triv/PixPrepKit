@@ -6,17 +6,16 @@ import {
   convertActionLabel,
   convertControlState,
   convertDownloadNames,
-  convertFriendlyProcessError,
-  convertFriendlyUploadError,
   convertNeedsReencode,
 } from '../../app/lib/convert'
+import { IMAGE_COPY } from '../../app/lib/image-copy'
 import { verifyRasterBlob } from '../../app/lib/image-io'
 import { buildStoredZip } from '../../app/lib/zip-export'
 import { pngBytes, webpHeader } from './fixtures'
 
 test('rejects a PNG fallback labeled as WebP and keeps real signatures', async () => {
   const png = new Blob([pngBytes()], { type: 'image/png' })
-  await expect(verifyRasterBlob(png, 'webp')).rejects.toThrow(/could not export/)
+  await expect(verifyRasterBlob(png, 'webp')).rejects.toThrow(IMAGE_COPY.outputFormat)
   await expect(verifyRasterBlob(png, 'png')).resolves.toMatchObject({ format: 'png' })
   const webp = new Blob([webpHeader()], { type: 'image/webp' })
   await expect(verifyRasterBlob(webp, 'webp')).resolves.toMatchObject({ format: 'webp' })
@@ -74,20 +73,6 @@ test('quality and background follow whether any valid image needs re-encoding', 
   expect(convertControlState(['png'], 'png', false)).toMatchObject({ qualityVisible: false })
   expect(convertNeedsReencode('jpeg', 'jpeg', true)).toBe(false)
   expect(convertNeedsReencode('jpeg', 'jpeg', false)).toBe(true)
-})
-
-test('convert upload and process messages stay specific', () => {
-  expect(convertFriendlyUploadError(0, 'Select a still JPG, PNG or WebP image.')).toBe(CONVERT_COPY.empty)
-  expect(convertFriendlyUploadError(40, 'Please select a still image.', 'png')).toBe(CONVERT_COPY.animated)
-  expect(convertFriendlyUploadError(40, 'Select a still JPG, PNG or WebP image.')).toBe(CONVERT_COPY.unsupported)
-  expect(convertFriendlyUploadError(40, 'Select a still JPG, PNG or WebP image.', 'png')).toBe(CONVERT_COPY.damaged)
-  expect(convertFriendlyUploadError(40, 'Your browser could not read this image.', 'jpeg')).toBe(CONVERT_COPY.damaged)
-  expect(convertFriendlyUploadError(40, 'Choose an image under 25 MB.')).toBe('Choose an image under 25 MB.')
-  expect(convertFriendlyProcessError('Could not convert this image.')).toBe(CONVERT_COPY.convertFailed)
-  expect(convertFriendlyProcessError('Your browser could not export this format. Try another format or a smaller image.')).toBe(
-    CONVERT_COPY.browserFormat,
-  )
-  expect(convertFriendlyProcessError('Something went wrong. Try again.')).toBe('Something went wrong. Try again.')
 })
 
 test('convert download names stay unique across the batch and ZIP entries', async () => {

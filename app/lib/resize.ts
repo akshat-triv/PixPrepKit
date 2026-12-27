@@ -1,5 +1,5 @@
 /** Per-image resize targets. Oriented source pixels only. */
-import { limits, size, type Size } from './image-math'
+import { LimitError, limits, size, type Size } from './image-math'
 
 export type ResizeMode = 'pixels' | 'percent'
 export type BatchFit = 'fit' | 'stretch'
@@ -186,7 +186,7 @@ export function outputSize(
     single: options.single,
     edited: options.edited || 'width',
   })
-  if (!plan.ok || !plan.size) throw new RangeError(plan.message || 'Use dimensions up to 8192 px per side and 32 megapixels total.')
+  if (!plan.ok || !plan.size) throw new LimitError(plan.message || 'Use dimensions up to 8192 px per side and 32 megapixels total.')
   return plan.size
 }
 

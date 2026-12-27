@@ -1,7 +1,7 @@
 /** Compressor helpers. Byte targets use decimal KB/MB. */
 import { compressToTarget } from './target-size'
 import { canvas2d, encodeRaster, type StillFormat } from './image-io'
-import { scaled, size, type Size } from './image-math'
+import { LimitError, scaled, size, type Size } from './image-math'
 
 export type CompressMode = 'quality' | 'target'
 export type SizeUnit = 'KB' | 'MB'
@@ -33,16 +33,16 @@ const DECIMAL_TARGET = /^(?:\d+(?:\.\d+)?|\.\d+)$/
 
 export function parseTargetBytes(raw: string | number, unit: SizeUnit) {
   const text = typeof raw === 'number' ? String(raw) : raw.trim()
-  if (!text) throw new RangeError('Enter a positive target size.')
+  if (!text) throw new LimitError('Enter a positive target size.')
   if (typeof raw !== 'number' && !DECIMAL_TARGET.test(text)) {
-    throw new RangeError('Enter a positive target size.')
+    throw new LimitError('Enter a positive target size.')
   }
   const value = Number(text)
-  if (!Number.isFinite(value) || value <= 0) throw new RangeError('Enter a positive target size.')
+  if (!Number.isFinite(value) || value <= 0) throw new LimitError('Enter a positive target size.')
   const exact = unit === 'MB' ? value * 1_000_000 : value * 1000
-  if (!Number.isFinite(exact) || exact > Number.MAX_SAFE_INTEGER) throw new RangeError('Enter a smaller target size.')
+  if (!Number.isFinite(exact) || exact > Number.MAX_SAFE_INTEGER) throw new LimitError('Enter a smaller target size.')
   const bytes = Math.round(exact)
-  if (!Number.isSafeInteger(bytes) || bytes < 1) throw new RangeError('Enter a target of at least 1 byte.')
+  if (!Number.isSafeInteger(bytes) || bytes < 1) throw new LimitError('Enter a target of at least 1 byte.')
   return bytes
 }
 
@@ -124,7 +124,7 @@ export async function encodeCompressed(
         attempts: 1,
       }
     }
-    if (!options.target) throw new RangeError('Enter a positive target size.')
+    if (!options.target) throw new LimitError('Enter a positive target size.')
     const result = await compressToTarget(
       (quality) => encodeRaster(canvas, options.format, quality),
       options.target,

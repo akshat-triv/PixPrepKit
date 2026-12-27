@@ -1,4 +1,5 @@
 import { upsampleMaskBilinear } from './background-mask'
+import { AI_COPY, type AiFailure } from './bg-ai-copy'
 import { ImageError } from './image-io'
 
 export type AiStage = 'loading' | 'inferring' | 'preparing'
@@ -18,9 +19,20 @@ let worker: Worker | undefined
 let modelLoaded = false
 let requestSerial = 0
 
+/** The smallest module that uses a SIMD instruction. The bundled runtime needs SIMD. */
+const SIMD_PROBE = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11,
+])
+
+/** The visitor sees the message for the failure; the technical detail stays in development consoles. */
+function aiError(code: AiFailure, detail = '') {
+  if (import.meta.dev) console.warn('Background removal failed (' + code + ')', detail)
+  return new ImageError(AI_COPY[code])
+}
+
 export function isWasmSupported(): boolean {
   try {
-    return typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function' && typeof Worker !== 'undefined'
+    return typeof Worker !== 'undefined' && typeof WebAssembly === 'object' && WebAssembly.validate(SIMD_PROBE)
   } catch {
     return false
   }
@@ -55,7 +67,7 @@ export async function runAiBackgroundRemoval(
   options: AiRunOptions = {},
 ): Promise<Uint8ClampedArray> {
   if (!isWasmSupported()) {
-    throw new ImageError('Automatic removal needs WebAssembly, which is not available in this browser. Switch to Manual mode.')
+    throw aiError('unsupported')
   }
   if (options.signal?.aborted) {
     throw new DOMException('Cancelled', 'AbortError')
@@ -86,7 +98,7 @@ export async function runAiBackgroundRemoval(
       worker?.terminate()
       worker = undefined
       modelLoaded = false
-      reject(new ImageError(event.message || 'Automatic background removal failed. Try again or switch to Manual mode.'))
+      reject(aiError('worker', event.message))
     }
 
     const onMessage = (
@@ -94,7 +106,7 @@ export async function runAiBackgroundRemoval(
         | { type: 'stage'; id: number; stage: AiStage }
         | { type: 'progress'; id: number; loaded: number; total: number }
         | { type: 'result'; id: number; probMask: Float32Array; width: number; height: number }
-        | { type: 'error'; id: number; error: string }
+        | { type: 'error'; id: number; code: AiFailure; detail: string }
       >,
     ) => {
       const msg = event.data
@@ -110,7 +122,7 @@ export async function runAiBackgroundRemoval(
         resolve({ probMask: msg.probMask, width: msg.width, height: msg.height })
       } else if (msg.type === 'error') {
         cleanup()
-        reject(new ImageError(msg.error || 'Automatic background removal failed.'))
+        reject(aiError(msg.code, msg.detail))
       }
     }
 

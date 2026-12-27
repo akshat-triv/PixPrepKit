@@ -1,11 +1,10 @@
 /** Shared Image to PDF defaults, layout, margin validation and copy. */
-import { convertFriendlyUploadError } from './convert'
 import { countLabel } from './image-list'
-import { pageBox, type Size } from './image-math'
+import { limits, pageBox, type Size } from './image-math'
 
 export { countLabel }
 
-export const PDF_MAX_PAGES = 20
+export const PDF_MAX_PAGES = limits.batch
 
 export const PDF_DEFAULTS = {
   paper: 'a4',
@@ -23,7 +22,7 @@ export const PDF_COPY = {
   marginExcessive: 'This margin is too large for the selected page size.',
   fitHelper: 'Page size and orientation automatically match each image.',
   whitePage: 'Pages use a white background.',
-  maxPages: 'You can add up to 20 images.',
+  maxPages: 'You can add up to ' + PDF_MAX_PAGES + ' images.',
 } as const
 
 export interface PdfPageLayout {
@@ -189,8 +188,4 @@ export function pdfPageCaption(
       : 'portrait'
   const orient = resolved === 'landscape' ? 'Landscape' : 'Portrait'
   return prefix + ' · ' + paperLabel(paper) + ' ' + orient
-}
-
-export function pdfFriendlyUploadError(fileSize: number, error: string | undefined, sniffed?: 'jpeg' | 'png' | 'webp') {
-  return convertFriendlyUploadError(fileSize, error, sniffed)
 }

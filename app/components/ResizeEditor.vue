@@ -11,6 +11,7 @@ import {
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import { IMAGE_COPY, mixedBatchMessage } from '~/lib/image-copy'
 import { queueItemToListItem } from '~/lib/image-list'
 import {
   AREA_LIMIT,
@@ -97,7 +98,7 @@ const summary = computed(() => {
 const listItems = computed(() =>
   items.value.map((item) =>
     queueItemToListItem(item, {
-      error: item.error ? 'This image is damaged or cannot be opened.' : undefined,
+      error: item.error,
       sizeLabel: formatByteSize(item.file.size),
     }),
   ),
@@ -146,7 +147,7 @@ function numericOptions() {
 
 function planFor(item: (typeof items.value)[number]) {
   if (!item.width || !item.height) {
-    return { ok: false, unchanged: false, enlarged: false, blocked: true, message: item.error || 'This image is damaged or cannot be opened.' }
+    return { ok: false, unchanged: false, enlarged: false, blocked: true, message: item.error || IMAGE_COPY.damaged }
   }
   const values = numericOptions()
   if (mode.value === 'percent') {
@@ -360,36 +361,32 @@ async function rememberFormats() {
 async function load(files: File[]) {
   if (!files.length) return
   const id = job.start()
-  selected()
-  results.value = []
-  stale.value = false
-  downloadError.value = ''
+  // Keep the current images and results until the new files are known to be usable.
+  if (state.value === 'processing') selected()
   const startedWidth = widthText.value
   const startedHeight = heightText.value
   try {
     await replace(files, job.signal)
     if (!stillCurrent(id)) return
+    selected()
+    results.value = []
+    stale.value = false
+    downloadError.value = ''
     const first = items.value.find((item) => !item.error)
-    if (first) {
-      if (widthText.value === startedWidth) widthText.value = String(first.width || 1)
-      if (heightText.value === startedHeight) heightText.value = String(first.height || 1)
-      lastValid.w = first.width || 1
-      lastValid.h = first.height || 1
-      edited.value = 'width'
-    }
+    if (!first) return
+    selectedId.value = first.id
+    if (widthText.value === startedWidth) widthText.value = String(first.width || 1)
+    if (heightText.value === startedHeight) heightText.value = String(first.height || 1)
+    lastValid.w = first.width || 1
+    lastValid.h = first.height || 1
+    edited.value = 'width'
+    const notice = mixedBatchMessage(items.value)
+    if (notice) warn(notice)
     await rememberFormats()
     if (!stillCurrent(id)) return
-    if (!first) {
-      warn(items.value[0]?.error || 'Select a still JPG, PNG or WebP image.')
-      resetWorkspace(false)
-      return
-    }
-    await showPreview(first)
-    if (!stillCurrent(id)) return
-    selected()
+    await showPreview(items.value.find((item) => item.id === selectedId.value) || first)
   } catch (error) {
     if (!stillCurrent(id)) return
-    resetWorkspace(false)
     warn(publicMessage(error))
   }
 }
@@ -472,7 +469,7 @@ async function resizeAll() {
     for (const item of items.value) {
       if (!stillCurrent(id)) return
       if (item.error) {
-        rows.push({ id: item.id, name: item.file.name, error: 'This image is damaged or cannot be opened.', before: '' })
+        rows.push({ id: item.id, name: item.file.name, error: item.error || IMAGE_COPY.damaged, before: '' })
         continue
       }
       try {
@@ -596,7 +593,7 @@ function cancelRun() {
   cancelArchive()
   job.cancel()
   selected()
-  message.value = 'Cancelled.'
+  message.value = IMAGE_COPY.cancelled
 }
 
 async function submit() {

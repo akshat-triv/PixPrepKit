@@ -40,6 +40,7 @@ import {
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import { mixedBatchMessage } from '~/lib/image-copy'
 import { queueItemToListItem } from '~/lib/image-list'
 import type { QueueItem } from '~/lib/queue'
 
@@ -513,12 +514,11 @@ async function load(files: File[], append = false) {
   const previous = snapshot()
   const keepId = selectedId.value
   const id = job.start()
-  selected()
-  invalidateResult()
+  if (state.value === 'processing') selected()
   try {
-    if (append) await add(files, job.signal)
-    else await replace(files, job.signal)
+    const added = append ? await add(files, job.signal) : await replace(files, job.signal, true)
     if (!stillCurrent(id)) return
+    invalidateResult()
     if (!append) {
       resetting.value = true
       restoreDefaults()
@@ -534,9 +534,10 @@ async function load(files: File[], append = false) {
     else rememberCommitted()
     schedulePreview()
     selected()
+    const notice = mixedBatchMessage(added, true)
+    if (notice) warn(notice)
   } catch (error) {
     if (!stillCurrent(id)) return
-    if (!append) resetWorkspace(false)
     warn(publicMessage(error))
   }
 }
@@ -996,9 +997,10 @@ onBeforeUnmount(() => {
           autocomplete="off"
           :placeholder="String(suggestedColumns(valid.length))"
           :aria-invalid="Boolean(columnsError)"
+          :aria-describedby="columnsError ? 'combine-columns-error' : undefined"
         >
       </label>
-      <p v-if="columnsError" class="error" role="alert">{{ columnsError }}</p>
+      <p v-if="columnsError" id="combine-columns-error" class="error" role="alert">{{ columnsError }}</p>
       <label>
         Cell ratio
         <select v-model="cellRatio" name="cell-ratio">
@@ -1009,10 +1011,10 @@ onBeforeUnmount(() => {
         </select>
       </label>
       <div v-if="cellRatio === 'custom'" class="field-row">
-        <label>Ratio width<input v-model="customRatioW" type="text" name="ratio-width" inputmode="decimal"></label>
-        <label>Ratio height<input v-model="customRatioH" type="text" name="ratio-height" inputmode="decimal"></label>
+        <label>Ratio width<input v-model="customRatioW" type="text" name="ratio-width" inputmode="decimal" :aria-invalid="Boolean(ratioError)" :aria-describedby="ratioError ? 'combine-ratio-error' : undefined"></label>
+        <label>Ratio height<input v-model="customRatioH" type="text" name="ratio-height" inputmode="decimal" :aria-invalid="Boolean(ratioError)" :aria-describedby="ratioError ? 'combine-ratio-error' : undefined"></label>
       </div>
-      <p v-if="ratioError" class="error" role="alert">{{ ratioError }}</p>
+      <p v-if="ratioError" id="combine-ratio-error" class="error" role="alert">{{ ratioError }}</p>
       <label>
         Last row
         <select v-model="incompleteRow" name="incomplete-row">
@@ -1041,10 +1043,10 @@ onBeforeUnmount(() => {
         </select>
       </label>
       <div v-if="aspect === 'custom'" class="field-row">
-        <label>Width (px)<input v-model="customCanvasW" type="text" name="canvas-width" inputmode="numeric"></label>
-        <label>Height (px)<input v-model="customCanvasH" type="text" name="canvas-height" inputmode="numeric"></label>
+        <label>Width (px)<input v-model="customCanvasW" type="text" name="canvas-width" inputmode="numeric" :aria-invalid="Boolean(canvasError)" :aria-describedby="canvasError ? 'combine-canvas-error' : undefined"></label>
+        <label>Height (px)<input v-model="customCanvasH" type="text" name="canvas-height" inputmode="numeric" :aria-invalid="Boolean(canvasError)" :aria-describedby="canvasError ? 'combine-canvas-error' : undefined"></label>
       </div>
-      <p v-if="canvasError" class="error" role="alert">{{ canvasError }}</p>
+      <p v-if="canvasError" id="combine-canvas-error" class="error" role="alert">{{ canvasError }}</p>
     </template>
     <label>
       Gap (px)
@@ -1081,9 +1083,9 @@ onBeforeUnmount(() => {
       <summary>Advanced appearance</summary>
       <label>
         Corner radius (px)
-        <input v-model="cornerRadiusText" type="text" name="radius" inputmode="numeric">
+        <input v-model="cornerRadiusText" type="text" name="radius" inputmode="numeric" :aria-invalid="Boolean(radiusError)" :aria-describedby="radiusError ? 'combine-radius-error' : undefined">
       </label>
-      <p v-if="radiusError" class="error" role="alert">{{ radiusError }}</p>
+      <p v-if="radiusError" id="combine-radius-error" class="error" role="alert">{{ radiusError }}</p>
     </details>
     <CombineImageControls
       v-if="selectedItem && composition"

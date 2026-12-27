@@ -1,5 +1,6 @@
 /** Shared still-image IO. Header inspection happens before decode allocation. */
-import { limits, size, type Size } from './image-math'
+import { IMAGE_COPY, type ImageProblem } from './image-copy'
+import { LimitError, limits, size, type Size } from './image-math'
 
 export type StillFormat = 'jpeg' | 'png' | 'webp'
 export const MIME: Record<StillFormat, 'image/jpeg' | 'image/png' | 'image/webp'> = {
@@ -14,6 +15,10 @@ export class ImageError extends Error {
     super(message)
     this.name = 'ImageError'
   }
+}
+
+export function imageError(problem: ImageProblem) {
+  return new ImageError(IMAGE_COPY[problem])
 }
 
 export interface HeaderInfo {
@@ -39,21 +44,15 @@ export interface DecodedImage {
   mimeFallback: boolean
 }
 
-const STILL = 'Select a still JPG, PNG or WebP image.'
-const ANIMATED = 'Please select a still image.'
-const UNREADABLE = 'Your browser could not read this image.'
-const TOO_LARGE = 'Choose an image under 25 MB.'
-const BAD_DIMS = 'Use whole dimensions up to 8192 px per side and 32 megapixels total.'
-
 export function formatBytes(n: number) {
   if (!Number.isFinite(n) || n < 0) return '0 kB'
   return n > 1e6 ? (n / 1e6).toFixed(2) + ' MB' : (n / 1000).toFixed(1) + ' kB'
 }
 
 export function publicMessage(error: unknown) {
-  if (error instanceof ImageError || error instanceof RangeError) return error.message
-  if (error instanceof DOMException && error.name === 'AbortError') return 'Cancelled.'
-  return 'Something went wrong. Try again.'
+  if (error instanceof ImageError || error instanceof LimitError) return error.message
+  if (error instanceof DOMException && error.name === 'AbortError') return IMAGE_COPY.cancelled
+  return IMAGE_COPY.processing
 }
 
 export function sniffFormat(bytes: Uint8Array): StillFormat | undefined {
@@ -131,21 +130,21 @@ function jpegOrientation(payload: Uint8Array) {
 }
 
 function inspectJpeg(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime' | 'format'> {
-  if (bytes.length < 4) throw new ImageError(STILL)
+  if (bytes.length < 4) throw imageError('damaged')
   let orientation = 1
   let width: number | undefined
   let height: number | undefined
   let offset = 2
   while (offset + 3 < bytes.length) {
-    if (bytes[offset] !== 0xff) throw new ImageError(STILL)
+    if (bytes[offset] !== 0xff) throw imageError('damaged')
     while (offset < bytes.length && bytes[offset] === 0xff) offset++
     if (offset >= bytes.length) break
     const marker = bytes[offset]!
     offset++
     if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue
-    if (offset + 2 > bytes.length) throw new ImageError(STILL)
+    if (offset + 2 > bytes.length) throw imageError('damaged')
     const length = u16be(bytes, offset)
-    if (length < 2 || offset + length > bytes.length) throw new ImageError(STILL)
+    if (length < 2 || offset + length > bytes.length) throw imageError('damaged')
     const payload = bytes.subarray(offset + 2, offset + length)
     if (marker === 0xe1) orientation = jpegOrientation(payload) || orientation
     if (
@@ -154,7 +153,7 @@ function inspectJpeg(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime
       (marker >= 0xc9 && marker <= 0xcb) ||
       (marker >= 0xcd && marker <= 0xcf)
     ) {
-      if (payload.length < 5) throw new ImageError(STILL)
+      if (payload.length < 5) throw imageError('damaged')
       height = u16be(payload, 1)
       width = u16be(payload, 3)
       break
@@ -162,12 +161,12 @@ function inspectJpeg(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime
     if (marker === 0xda) break
     offset += length
   }
-  if (width == null || height == null) throw new ImageError(STILL)
+  if (width == null || height == null) throw imageError('damaged')
   return { width, height, orientation, animated: false, alpha: false }
 }
 
 function inspectPng(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime' | 'format'> {
-  if (bytes.length < 24) throw new ImageError(STILL)
+  if (bytes.length < 24) throw imageError('damaged')
   let offset = 8
   let width: number | undefined
   let height: number | undefined
@@ -178,9 +177,9 @@ function inspectPng(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime'
     const length = u32be(bytes, offset)
     const type = fourcc(bytes, offset + 4)
     const next = offset + 12 + length
-    if (length > bytes.length || next > bytes.length) throw new ImageError(STILL)
+    if (length > bytes.length || next > bytes.length) throw imageError('damaged')
     if (type === 'IHDR') {
-      if (length !== 13) throw new ImageError(STILL)
+      if (length !== 13) throw imageError('damaged')
       width = u32be(bytes, offset + 8)
       height = u32be(bytes, offset + 12)
       const color = bytes[offset + 17]!
@@ -191,12 +190,12 @@ function inspectPng(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime'
     else if (type === 'IDAT' || type === 'IEND') break
     offset = next
   }
-  if (!sawHdr) throw new ImageError(STILL)
+  if (!sawHdr) throw imageError('damaged')
   return { width, height, orientation: 1, animated, alpha }
 }
 
 function inspectWebp(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime' | 'format'> {
-  if (bytes.length < 16) throw new ImageError(STILL)
+  if (bytes.length < 16) throw imageError('damaged')
   let offset = 12
   let width: number | undefined
   let height: number | undefined
@@ -207,9 +206,9 @@ function inspectWebp(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime
     const length = u32le(bytes, offset + 4)
     const data = offset + 8
     const next = data + length + (length & 1)
-    if (length > bytes.length || data + length > bytes.length) throw new ImageError(STILL)
+    if (length > bytes.length || data + length > bytes.length) throw imageError('damaged')
     if (type === 'VP8X') {
-      if (length < 10) throw new ImageError(STILL)
+      if (length < 10) throw imageError('damaged')
       const flags = bytes[data]!
       animated = Boolean(flags & 0x02)
       alpha = Boolean(flags & 0x10)
@@ -223,7 +222,7 @@ function inspectWebp(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime
         height = u16le(bytes, data + 8) & 0x3fff
       }
     } else if (type === 'VP8L' && length >= 5 && width == null) {
-      if (bytes[data] !== 0x2f) throw new ImageError(STILL)
+      if (bytes[data] !== 0x2f) throw imageError('damaged')
       const bits = u32le(bytes, data + 1)
       width = (bits & 0x3fff) + 1
       height = ((bits >> 14) & 0x3fff) + 1
@@ -231,20 +230,20 @@ function inspectWebp(bytes: Uint8Array): Omit<HeaderInfo, 'mimeFallback' | 'mime
     }
     offset = next
   }
-  if (width == null || height == null) throw new ImageError(STILL)
+  if (width == null || height == null) throw imageError('damaged')
   return { width, height, orientation: 1, animated, alpha }
 }
 
 export function inspectBytes(bytes: Uint8Array, declaredType = ''): HeaderInfo {
   const format = sniffFormat(bytes)
-  if (!format) throw new ImageError(STILL)
+  if (!format) throw imageError('unsupported')
   const parsed = format === 'jpeg' ? inspectJpeg(bytes) : format === 'png' ? inspectPng(bytes) : inspectWebp(bytes)
-  if (parsed.animated) throw new ImageError(ANIMATED)
+  if (parsed.animated) throw imageError('animated')
   if (parsed.width != null && parsed.height != null) {
     try {
       size(parsed.width, parsed.height)
     } catch {
-      throw new ImageError(BAD_DIMS)
+      throw imageError('dimensions')
     }
   }
   const mime = MIME[format]
@@ -264,14 +263,14 @@ export function orientedSize(header: Pick<HeaderInfo, 'width' | 'height' | 'orie
 }
 
 export async function readHeader(file: Blob, declaredType = '') {
-  if (file.size > limits.bytes) throw new ImageError(TOO_LARGE)
-  if (file.size < 12) throw new ImageError(STILL)
+  if (file.size > limits.bytes) throw imageError('tooLarge')
+  if (file.size === 0) throw imageError('empty')
   const bytes = new Uint8Array(await file.arrayBuffer())
   return inspectBytes(bytes, declaredType)
 }
 
 export async function validateInput(file: File, maxBytes = limits.bytes) {
-  if (file.size > maxBytes) throw new ImageError(TOO_LARGE)
+  if (file.size > maxBytes) throw imageError('tooLarge')
   return readHeader(file, file.type)
 }
 
@@ -287,7 +286,7 @@ export async function decodeImage(file: File, signal?: AbortSignal): Promise<Dec
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   } catch {
-    throw new ImageError(UNREADABLE)
+    throw imageError('damaged')
   }
   try {
     throwIfAborted(signal)
@@ -299,7 +298,7 @@ export async function decodeImage(file: File, signal?: AbortSignal): Promise<Dec
     }
   } catch (error) {
     bitmap.close()
-    throw error instanceof ImageError ? error : new ImageError(BAD_DIMS)
+    throw error instanceof ImageError ? error : imageError('dimensions')
   }
   return {
     bitmap,
@@ -323,12 +322,12 @@ export function revokePreviewUrl(url: string | undefined) {
 }
 
 export async function verifyRasterBlob(blob: Blob, expected?: StillFormat) {
-  if (!blob || blob.size < 12) throw new ImageError('The exported file was empty.')
+  if (!blob || blob.size < 12) throw imageError('export')
   const header = inspectBytes(new Uint8Array(await blob.arrayBuffer()), blob.type)
   if (expected && header.format !== expected)
-    throw new ImageError('Your browser could not export this format. Try another format or a smaller image.')
+    throw imageError('outputFormat')
   if (blob.type && blob.type !== header.mime && !(header.format === 'jpeg' && blob.type === 'image/jpg'))
-    throw new ImageError('Your browser could not export this format. Try another format or a smaller image.')
+    throw imageError('outputFormat')
   return header
 }
 
@@ -345,7 +344,7 @@ export async function encodeRaster(
     }
     canvas.toBlob(resolve, mime, quality)
   })
-  if (!blob) throw new ImageError('Your browser could not export this format. Try another format or a smaller image.')
+  if (!blob) throw imageError('processing')
   await verifyRasterBlob(blob, format)
   return blob
 }

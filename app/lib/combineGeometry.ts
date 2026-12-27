@@ -1,5 +1,5 @@
 /** Combine Images layout, placement and validation. Coordinates are output pixels. */
-import { combine, limits, size, type Size } from './image-math'
+import { LimitError, combine, limits, size, type Size } from './image-math'
 import type { StillFormat } from './image-io'
 
 export type CombineLayoutMode = 'horizontal' | 'vertical' | 'grid' | 'collage'
@@ -163,7 +163,7 @@ export function parseSpacing(text: string) {
   const raw = String(text).trim()
   if (!raw) return { ok: false as const, empty: true, message: 'Enter a pixel value.' }
   const value = Number(raw)
-  if (!Number.isFinite(value)) return { ok: false as const, empty: false, message: 'Enter a finite pixel value.' }
+  if (!Number.isFinite(value)) return { ok: false as const, empty: false, message: 'Enter a number of pixels.' }
   if (value < 0) return { ok: false as const, empty: false, message: 'Spacing cannot be negative.' }
   const rounded = Math.round(value)
   if (rounded > COMBINE_MAX_SPACING) {
@@ -176,7 +176,7 @@ export function parsePositivePixels(text: string, label: string) {
   const raw = String(text).trim()
   if (!raw) return { ok: false as const, empty: true, message: 'Enter ' + label + '.' }
   const value = Number(raw)
-  if (!Number.isFinite(value)) return { ok: false as const, empty: false, message: 'Enter a finite ' + label + '.' }
+  if (!Number.isFinite(value)) return { ok: false as const, empty: false, message: 'Enter a valid ' + label + '.' }
   const rounded = Math.round(value)
   if (rounded < 1) return { ok: false as const, empty: false, message: label + ' must be at least 1 px.' }
   if (rounded > limits.side) {
@@ -514,7 +514,7 @@ function layoutGrid(input: CombineLayoutInput) {
   const innerW = canvas.w - input.padding * 2
   const innerH = canvas.h - input.padding * 2
   if (innerW < cols * COMBINE_MIN_CELL || innerH < rows * COMBINE_MIN_CELL) {
-    throw new RangeError('Reduce padding or gap, or use a larger canvas.')
+    throw new LimitError('Reduce padding or gap, or use a larger canvas.')
   }
   const colWeights = evenWeights(cols, input.colWeights)
   const rowWeights = evenWeights(rows, input.rowWeights)
@@ -903,10 +903,10 @@ function layoutCollage(input: CombineLayoutInput) {
 
 export function buildComposition(input: CombineLayoutInput): CombineComposition {
   if (input.images.length < 2) {
-    throw new RangeError('Add at least two valid images.')
+    throw new LimitError('Add at least two valid images.')
   }
   if (![input.gap, input.padding].every((n) => Number.isInteger(n) && n >= 0 && n <= COMBINE_MAX_SPACING)) {
-    throw new RangeError('Check image count and spacing.')
+    throw new LimitError('Check image count and spacing.')
   }
   let composition: CombineComposition
   if (input.layout === 'horizontal' && input.sizing === 'original') composition = layoutHorizontalOriginal(input)
@@ -926,7 +926,7 @@ export function tryBuildComposition(input: CombineLayoutInput) {
   } catch (error) {
     return {
       ok: false as const,
-      message: error instanceof Error ? error.message : 'Could not combine these images.',
+      message: error instanceof LimitError ? error.message : 'Could not combine these images.',
     }
   }
 }
@@ -994,8 +994,8 @@ export function alignmentVisible(images: CombineSource[], layout: CombineLayoutM
 export function combineCapacityMessage(existing: number, incoming: number) {
   const space = COMBINE_MAX_FILES - existing
   if (incoming <= space) return ''
-  if (space <= 0) return 'You can combine up to 20 images.'
-  return 'You can combine up to 20 images. There is space for ' + space + ' more.'
+  if (space <= 0) return 'You can combine up to ' + COMBINE_MAX_FILES + ' images.'
+  return 'You can combine up to ' + COMBINE_MAX_FILES + ' images. There is space for ' + space + ' more.'
 }
 
 export function outputUsesAlpha(format: StillFormat, transparent: boolean) {

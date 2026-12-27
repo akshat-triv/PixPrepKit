@@ -28,6 +28,7 @@ import {
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import { IMAGE_COPY } from '~/lib/image-copy'
 import type { PointerTool } from './BackgroundToolbar.vue'
 
 type RemovalMode = 'auto' | 'manual'
@@ -38,6 +39,10 @@ const SOLID_SWATCHES = ['#ffffff', '#000000', '#f3f4f6', '#dbeafe', '#fef3c7', '
 const BLUR_PREVIEW_FAILED = 'The background blur could not be previewed. Change the intensity to try again.'
 const BLUR_EXPORT_FAILED =
   'The background could not be blurred, so nothing was downloaded. Close other tabs or use a smaller image, then try again. Your edits are kept.'
+const BG_LIMITS = { side: 4096, pixels: 8_000_000 }
+const TOO_WIDE = 'Background removal supports images up to ' + BG_LIMITS.side + ' px per side. Resize this image or choose a smaller one.'
+const TOO_MANY_PIXELS =
+  'Background removal supports images up to ' + BG_LIMITS.pixels / 1e6 + ' megapixels. Resize this image or choose a smaller one.'
 const EMPTY_HINT =
   'Or drop an image here. Choose a still JPG, PNG or WebP file up to 25 MB, 4096 px per side and 8 megapixels.'
 
@@ -78,6 +83,7 @@ const aiProgress = ref<AiProgress | null>(null)
 const aiError = ref('')
 const aiModelReady = ref(false)
 let aiAbort: AbortController | undefined
+let loadAbort: AbortController | undefined
 
 // Manual removal state
 const key = ref('#ffffff')
@@ -723,7 +729,7 @@ async function runAutoRemoval() {
     describeMask()
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
-      if (job.generation === loadGen) message.value = 'Cancelled.'
+      if (job.generation === loadGen) message.value = IMAGE_COPY.cancelled
       return
     }
     if (job.generation !== loadGen) return
@@ -1043,35 +1049,46 @@ function applyWhiteForJpg() {
 // Load image
 async function load(files: File[]) {
   if (!files.length) return
-  if (files.length > 1) return warn('Choose one image for this tool.')
-  aiAbort?.abort()
-  blurClient.dispose()
-  const id = job.start()
-  selected()
+  if (files.length > 1) return warn(IMAGE_COPY.single)
+  loadAbort?.abort()
+  const controller = new AbortController()
+  loadAbort = controller
+  // An open image, its mask and any running removal stay untouched until the new one has decoded.
+  const replacing = Boolean(source.value)
+  if (!replacing) {
+    file.value = files[0]
+    selected()
+  }
   decoding.value = true
-  file.value = files[0]
-  aiError.value = ''
-  estimatedSize.value = ''
+  let id = job.generation
 
   try {
-    const decoded = await decodeImage(files[0]!, job.signal)
-    if (decoded.width > 4096 || decoded.height > 4096 || decoded.width * decoded.height > 8_000_000) {
+    const decoded = await decodeImage(files[0]!, controller.signal)
+    const tooWide = decoded.width > BG_LIMITS.side || decoded.height > BG_LIMITS.side
+    if (tooWide || decoded.width * decoded.height > BG_LIMITS.pixels) {
       decoded.bitmap.close()
-      throw new ImageError('Use an image up to 4096 px per side and 8 megapixels for background removal.')
+      throw new ImageError(tooWide ? TOO_WIDE : TOO_MANY_PIXELS)
     }
     const canvas = canvas2d(decoded.width, decoded.height)
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) {
       decoded.bitmap.close()
-      throw new ImageError('Could not read this image.')
+      throw new ImageError(IMAGE_COPY.processing)
     }
     ctx.drawImage(decoded.bitmap, 0, 0)
     const imageData = ctx.getImageData(0, 0, decoded.width, decoded.height)
     canvas.width = 0
     decoded.bitmap.close()
 
-    if (!stillCurrent(id)) return
+    if (controller.signal.aborted) return
 
+    aiAbort?.abort()
+    blurClient.dispose()
+    id = job.start()
+    selected()
+    file.value = files[0]
+    aiError.value = ''
+    estimatedSize.value = ''
     source.value = imageData
     manualMaskSource.value = undefined
     buildPreviewCache(imageData)
@@ -1091,8 +1108,9 @@ async function load(files: File[]) {
     void updatePreviewBlur()
     await ensureManualMask()
   } catch (error) {
-    if (!stillCurrent(id)) return
-    reset()
+    if (controller.signal.aborted || (id !== job.generation && !replacing)) return
+    decoding.value = false
+    if (!replacing) reset()
     warn(publicMessage(error))
   }
 }
@@ -1119,6 +1137,7 @@ async function sample() {
 
 /** Full Start over reset (retains loaded AI session for performance). */
 function reset() {
+  loadAbort?.abort()
   aiAbort?.abort()
   aiRunning.value = false
   aiStage.value = ''

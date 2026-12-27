@@ -15,13 +15,13 @@ test('compress rejects truncated and animated files without leaking data', async
     mimeType: '',
     buffer: Buffer.from(pngBytes(2, 2, { truncate: true })),
   })
-  await expect(page.locator('#notice')).toContainText(/JPG, PNG or WebP|still|could not read|damaged/i)
+  await expect(page.locator('#notice')).toHaveText("This image couldn't be opened. It may be damaged or incomplete. Try another file.")
   await page.locator('input[type=file]').setInputFiles({
     name: 'loop.png',
     mimeType: 'image/png',
     buffer: Buffer.from(pngBytes(2, 2, { animated: true })),
   })
-  await expect(page.locator('#notice')).toContainText(/still image/)
+  await expect(page.locator('#notice')).toHaveText("Animated images aren't supported. Choose a still JPG, PNG or WebP image.")
   expect(leak).toEqual([])
   expect(page.url()).not.toMatch(/broken|loop|blob:/)
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(

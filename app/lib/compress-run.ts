@@ -17,11 +17,12 @@ import {
 import {
   decodeImage,
   encodeRaster,
+  imageError,
   ImageError,
   verifyRasterBlob,
   type StillFormat,
 } from './image-io'
-import { size, type Size } from './image-math'
+import { LimitError, size, type Size } from './image-math'
 import { compressToTarget } from './target-size'
 
 async function pngCodec() {
@@ -72,7 +73,7 @@ function fidelityFor(kind: 'original' | 'lossless' | 'palette' | 'lossy', colors
 
 async function inspectBlob(blob: Blob, format: StillFormat) {
   const header = await verifyRasterBlob(blob, format)
-  if (header.width == null || header.height == null) throw new ImageError('The exported file was empty.')
+  if (header.width == null || header.height == null) throw imageError('export')
   return header
 }
 
@@ -97,7 +98,7 @@ export async function compressOne(
     const format =
       settings.formatChoice === 'keep' ? defaultFormat(decoded.format, settings.webpOk) : settings.formatChoice
     const target = settings.mode === 'target' ? settings.target : undefined
-    if (settings.mode === 'target' && !target) throw new RangeError('Enter a positive target size.')
+    if (settings.mode === 'target' && !target) throw new LimitError('Enter a positive target size.')
     const losslessPng = format === 'png' && settings.pngMode === 'lossless'
     const resizeAllowed = Boolean(settings.allowSmaller && settings.mode === 'target' && !losslessPng)
     const sameFormat = originalEligible({
@@ -188,7 +189,7 @@ export async function compressOne(
         }
         const header = await inspectBlob(result.blob, 'png')
         if (header.width !== output.w || header.height !== output.h) {
-          throw new ImageError('The PNG encoder returned unexpected dimensions.')
+          throw imageError('processing')
         }
         addTrial(
           settings.mode,
@@ -342,7 +343,7 @@ export async function compressOne(
     onStage?.('finalizing')
     const ranked = sameFormat ? pool : pool.filter((item) => !item.usedOriginal)
     best = pickBestCandidate(settings.mode, ranked)
-    if (!best) throw new ImageError('Could not compress this image.')
+    if (!best) throw imageError('processing')
     if (best.usedOriginal) return best
     if (best.format === 'png' && settings.mode === 'target' && best.fidelity < 900) {
       try {
