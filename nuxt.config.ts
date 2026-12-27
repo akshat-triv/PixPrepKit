@@ -68,6 +68,6 @@ export default defineNuxtConfig({
   },
   nitro: { prerender: {
     crawlLinks: true, failOnError: true,
-    routes: ['/', ...tools.map(t => '/' + t.slug), '/privacy-policy', '/terms-of-use']
+    routes: ['/', ...tools.map(t => '/' + t.slug), '/about', '/privacy-policy', '/terms-of-use']
   } }
 })

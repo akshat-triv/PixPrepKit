@@ -608,7 +608,9 @@ footer {
   letter-spacing: -0.02em;
 }
 .legal {
-  gap: 25px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 25px;
 }
 .legal a:hover {
   text-decoration: underline;
@@ -1693,6 +1695,9 @@ p.error {
   font-size: clamp(2.1rem, 4.3vw, 3.35rem);
   line-height: 1.08;
   letter-spacing: -0.065em;
+}
+.legal-doc h1 + p:not(.legal-updated) {
+  margin-top: 22px;
 }
 .legal-updated {
   margin: 12px 0 22px;

@@ -4,10 +4,10 @@ import { validateRelease } from './release-config.mjs'
 
 validateRelease(process.env)
 const tools = JSON.parse(readFileSync('app/config/tools.json', 'utf8'))
-const routes = ['', ...tools.map((tool) => tool.slug), 'privacy-policy', 'terms-of-use']
+const routes = ['', ...tools.map((tool) => tool.slug), 'about', 'privacy-policy', 'terms-of-use']
 const origin = new URL(process.env.NUXT_PUBLIC_SITE_URL).origin
 const root = '.output/public/'
-assert.equal(routes.length, 11)
+assert.equal(routes.length, 12)
 const canonicalFor = (slug) => origin + (slug ? '/' + slug + '/' : '/')
 for (const slug of routes) {
   const html = readFileSync(root + (slug ? slug + '/' : '') + 'index.html', 'utf8')
@@ -22,6 +22,13 @@ for (const slug of routes) {
   const jsonLd = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1]
   assert(jsonLd, slug + ' JSON-LD')
   const data = JSON.parse(jsonLd)
+  if (slug === 'about') {
+    const page = data['@graph'].find((node) => node['@type'] === 'AboutPage')
+    const person = data['@graph'].find((node) => node['@type'] === 'Person')
+    assert.equal(page.url, canonicalFor(slug))
+    assert.equal(page.author['@id'], person['@id'])
+    assert.equal(person.url, 'https://akshattrivedi.dev/')
+  }
   const urls = []
   const walk = (value) => {
     if (!value || typeof value !== 'object') return
@@ -44,7 +51,7 @@ assert(existsSync(root + 'og.png'))
 for (const tool of tools) assert(existsSync(root + 'og/' + tool.slug + '.png'))
 assert(existsSync(root + 'assets/og.png'))
 const sitemap = readFileSync(root + 'sitemap.xml', 'utf8')
-assert.equal((sitemap.match(/<loc>/g) || []).length, 11)
+assert.equal((sitemap.match(/<loc>/g) || []).length, 12)
 for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
   assert.equal(loc.endsWith('/'), true, loc)
 }

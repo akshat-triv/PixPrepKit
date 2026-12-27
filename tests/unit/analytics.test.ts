@@ -23,6 +23,7 @@ test('events drop filenames, colors and unknown fields', () => {
   expect(sanitizeEvent('tool_processing_started', { tool_id: 'compress-image', color: '#fff' })).toBeUndefined()
   expect(allowedPath('/compress-image?file=a.png')).toBe('/compress-image')
   expect(allowedPath('/compress-image/')).toBe('/compress-image')
+  expect(allowedPath('/about/')).toBe('/about')
   expect(allowedPath('/not-a-tool')).toBeUndefined()
 })
 

@@ -122,7 +122,7 @@ test('homepage, menus, dialogs and policies keep visible labels in accessible na
   await upload(page, [png('one.png')])
   await expect(page.getByRole('heading', { name: 'Choose a tool' })).toBeVisible()
   await expectNamesMatch(page, 'tool choice')
-  for (const path of ['/privacy-policy/', '/terms-of-use/']) {
+  for (const path of ['/about/', '/privacy-policy/', '/terms-of-use/']) {
     await page.goto(path)
     await expectNamesMatch(page, path)
   }

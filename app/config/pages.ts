@@ -126,6 +126,10 @@ export const pages: Record<string, PageCopy> = {
       alt: 'PixPrepKit Remove Background tool card showing a citrus cutout on a transparent checkerboard with an on-device AI badge.',
     },
   },
+  '/about': {
+    title: 'About PixPrepKit — Free Online Image Tools',
+    description: 'Learn about PixPrepKit, a collection of free, privacy-focused image tools built and maintained by Akshat Trivedi. Your images are processed in your browser.',
+  },
   '/privacy-policy': {
     title: 'Privacy Policy — PixPrepKit',
     description: 'How PixPrepKit processes images in your browser, stores preferences and handles analytics. Edited files stay on your device.',
