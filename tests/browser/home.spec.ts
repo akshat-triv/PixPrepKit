@@ -106,3 +106,42 @@ for (const t of tools) {
     expect(errors).toEqual([])
   })
 }
+
+for (const { name, viewport, scale, photo, limit } of [
+  { name: 'phone', viewport: { width: 390, height: 844 }, scale: 3, photo: 160, limit: 90_000 },
+  { name: 'desktop', viewport: { width: 1348, height: 1000 }, scale: 1, photo: 288, limit: 130_000 },
+  { name: 'retina desktop', viewport: { width: 1348, height: 1000 }, scale: 2, photo: 400, limit: 180_000 },
+]) {
+  test('homepage images fit a ' + name + ' screen', async ({ browser }) => {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: scale, baseURL: 'http://127.0.0.1:4178' })
+    const page = await context.newPage()
+    const images = new Map<string, number>()
+    page.on('requestfinished', async (request) => {
+      const path = new URL(request.url()).pathname
+      if (path.endsWith('.webp')) images.set(path, (await (await request.response())!.body()).length)
+    })
+    await page.goto('/', { waitUntil: 'networkidle' })
+    const sharpness = await page.locator('.art img, .tool img').evaluateAll((nodes) =>
+      (nodes as HTMLImageElement[]).map((img) => {
+        const source = Number(/decor\/.*-(\d+)\.webp$/.exec(img.currentSrc)?.[1] || 160)
+        return { src: new URL(img.currentSrc).pathname, ratio: source / (img.offsetWidth * devicePixelRatio) }
+      }),
+    )
+    expect(sharpness).toHaveLength(11)
+    for (const { src, ratio } of sharpness) expect(ratio, src).toBeGreaterThanOrEqual(0.95)
+    expect(sharpness.slice(0, 3).map((image) => image.src)).toEqual(
+      ['print-2', 'print-0', 'mandarin'].map((file) => '/assets/decor/' + file + '-' + photo + '.webp'),
+    )
+    expect(images.size).toBe(11)
+    expect([...images.values()].reduce((sum, bytes) => sum + bytes, 0)).toBeLessThan(limit)
+
+    // The dialog and the menu reuse the card icons.
+    await page.locator('input[type=file]').setInputFiles('public/assets/print-1.webp')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Tools', exact: true }).click()
+    await page.waitForLoadState('networkidle')
+    expect(images.size).toBe(11)
+    await context.close()
+  })
+}
