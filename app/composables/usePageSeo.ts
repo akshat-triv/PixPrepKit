@@ -1,4 +1,5 @@
 import { pageKey, pageOgImage, pages, publicPath } from '~/config/pages'
+import { owner } from '~/config/owner'
 import { tools } from '~/config/tools'
 
 function jsonLd(path: string, title: string, description: string, siteUrl: string) {
@@ -54,6 +55,28 @@ function jsonLd(path: string, title: string, description: string, siteUrl: strin
       isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       publisher: { '@type': 'Organization', name: 'PixPrepKit', url: siteUrl + '/' },
+    }
+  }
+  if (key === '/about') {
+    const website = { '@id': siteUrl + '/#website' }
+    const person = { '@id': url + '#creator' }
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'AboutPage',
+          '@id': url + '#webpage',
+          name: title,
+          url,
+          description,
+          inLanguage: 'en',
+          isPartOf: website,
+          mainEntity: website,
+          author: person,
+        },
+        { '@type': 'WebSite', ...website, name: 'PixPrepKit', url: siteUrl + '/', creator: person, maintainer: person },
+        { '@type': 'Person', ...person, name: owner.name, url: owner.portfolioUrl },
+      ],
     }
   }
   return {

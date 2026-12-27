@@ -4,7 +4,7 @@ You are working on an existing Nuxt 4 static project. The approved homepage, too
 
 ## Product decisions
 
-- One English-language website, eight tools, two legal pages and one homepage. The eight registry paths in app/config/tools.json plus the home and policy routes in app/pages give 11 routes. Tool numbers 1–8 map to indices 0–7. Keep the registry order and stable URLs.
+- One English-language website, eight tools, two legal pages, one About page and one homepage. The eight registry paths in app/config/tools.json plus the home, About and policy routes in app/pages give 12 routes. Tool numbers 1–8 map to indices 0–7. Keep the registry order and stable URLs.
 - Sign and Watermark share /watermark-image. /remove-background is the eighth tool. It supports automatic on-device AI background removal (U²-NetP via WebAssembly) alongside Canvas colour removal and brush correction. No remote inference or image server.
 - Use Vue 3 Composition API, TypeScript strict, SCSS and Nuxt prerendering. Keep the site static and browser-local. No accounts, blog, subscriptions, database, runtime server API, extra tool routes, remote fonts, external image sources or advertising.
 - Preserve the approved hero, icons, logo, typography, responsive grid, compact list, dark mode, menu, help, footer and image-first workflow. The live design is in the Vue app. The immutable visual reference is reference/approved.html. Keep this and all project docs outside public.

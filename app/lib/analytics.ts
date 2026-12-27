@@ -9,7 +9,7 @@ export const TOOL_IDS = [
   'remove-background',
 ] as const
 
-export const ROUTES = ['/', ...TOOL_IDS.map((id) => '/' + id), '/privacy-policy', '/terms-of-use'] as const
+export const ROUTES = ['/', ...TOOL_IDS.map((id) => '/' + id), '/about', '/privacy-policy', '/terms-of-use'] as const
 
 export type ToolId = (typeof TOOL_IDS)[number]
 export type Outcome = 'success' | 'partial' | 'failure' | 'cancelled'

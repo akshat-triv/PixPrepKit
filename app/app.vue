@@ -12,6 +12,7 @@ onMounted(() => {
     <footer class="wrap">
       <p>© 2026 PixPrepKit</p>
       <div class="legal">
+        <NuxtLink :to="publicPath('/about')">About</NuxtLink>
         <NuxtLink :to="publicPath('/privacy-policy')">Privacy Policy</NuxtLink>
         <NuxtLink :to="publicPath('/terms-of-use')">Terms of Use</NuxtLink>
       </div>

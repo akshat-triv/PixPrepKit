@@ -3,9 +3,9 @@ import { compressAndDownload } from './compress-flow'
 import { pageOgImage, pages } from '../../app/config/pages'
 import tools from '../../app/config/tools.json' with { type: 'json' }
 
-const routes = ['/', ...tools.map((tool) => '/' + tool.slug), '/privacy-policy', '/terms-of-use']
+const routes = ['/', ...tools.map((tool) => '/' + tool.slug), '/about', '/privacy-policy', '/terms-of-use']
 
-test('eleven routes share header, footer and a working tools menu', async ({ page }) => {
+test('twelve routes share header, footer and a working tools menu', async ({ page }) => {
   for (const route of routes) {
     await page.goto(route)
     await expect(page.getByRole('link', { name: 'PixPrepKit', exact: true })).toBeVisible()
@@ -25,8 +25,7 @@ test('eleven routes share header, footer and a working tools menu', async ({ pag
     await expect(page.locator('link[href="/assets/favicon-32.png"]')).toHaveCount(0)
     await expect(page.locator('link[href="/assets/mark.svg"]')).toHaveCount(0)
     await expect(page.locator('link[href="/favicon-96x96.png"]')).toHaveCount(0)
-    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacy Policy' })).toBeVisible()
-    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Terms of Use' })).toBeVisible()
+    await expect(page.getByRole('contentinfo').getByRole('link')).toHaveText(['About', 'Privacy Policy', 'Terms of Use'])
     await page.getByRole('button', { name: 'Tools' }).click()
     await expect(page.locator('#menu').getByRole('link', { name: 'Compress Image' })).toBeVisible()
     await page.keyboard.press('Escape')
@@ -80,7 +79,7 @@ test('tool landing guidance, faq and related cards stay visible while editing', 
 })
 
 test('trailing slash routes support direct loads, client navigation and history', async ({ page }) => {
-  const slashRoutes = ['/', ...tools.map((tool) => '/' + tool.slug + '/'), '/privacy-policy/', '/terms-of-use/']
+  const slashRoutes = ['/', ...tools.map((tool) => '/' + tool.slug + '/'), '/about/', '/privacy-policy/', '/terms-of-use/']
   for (const route of slashRoutes) {
     const response = await page.goto(route)
     expect(response?.ok()).toBeTruthy()

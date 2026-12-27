@@ -2,10 +2,10 @@ import { readFileSync, existsSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 const read = (name) => readFileSync(name, 'utf8')
 const tools = JSON.parse(read('app/config/tools.json'))
-const routes = ['', ...tools.map((t) => t.slug), 'privacy-policy', 'terms-of-use']
+const routes = ['', ...tools.map((t) => t.slug), 'about', 'privacy-policy', 'terms-of-use']
 const root = '.output/public/'
 const release = process.env.PIX_RELEASE === '1'
-assert.equal(new Set(routes).size, 11)
+assert.equal(new Set(routes).size, 12)
 const assertOgPng = (name) => {
   const png = readFileSync(root + name)
   assert.equal(png.subarray(1, 4).toString('ascii'), 'PNG', name + ' PNG header')
@@ -40,7 +40,7 @@ function assertTransparentPng(name, size) {
 assertTransparentPng('favicon-16x16.png', 16)
 assertTransparentPng('favicon-32x32.png', 32)
 assertTransparentPng('apple-touch-icon.png', 180)
-const pagePaths = new Set(['/', ...tools.map((t) => '/' + t.slug), '/privacy-policy', '/terms-of-use'])
+const pagePaths = new Set(['/', ...tools.map((t) => '/' + t.slug), '/about', '/privacy-policy', '/terms-of-use'])
 function assertInternalPageHrefs(html, slug) {
   for (const [, href] of html.matchAll(/\shref="([^"]+)"/g)) {
     if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/_nuxt/') || href.startsWith('/assets/')) continue
@@ -93,6 +93,7 @@ for (const slug of routes) {
     assert(existsSync(root + asset.slice(1)), 'Missing ' + asset)
   }
   assertInternalPageHrefs(html, slug)
+  assert(html.includes('href="/about/"'), (slug || 'home') + ' About link')
   for (const [, set] of html.matchAll(/srcset="([^"]+)"/g)) {
     for (const candidate of set.split(', ')) {
       const path = candidate.split(' ')[0]
@@ -115,6 +116,6 @@ if (release) assert(existsSync(root + 'sitemap.xml'))
 else assert(!existsSync(root + 'sitemap.xml'))
 console.log(
   release
-    ? 'Verified 11 release routes and local assets.'
-    : 'Verified 11 prerendered routes, local assets, 404 and preview indexing policy.',
+    ? 'Verified 12 release routes and local assets.'
+    : 'Verified 12 prerendered routes, local assets, 404 and preview indexing policy.',
 )

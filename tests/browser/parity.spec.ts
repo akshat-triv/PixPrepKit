@@ -6,6 +6,15 @@ for (const width of [320, 390, 768, 1348]) {
     await page.setViewportSize({ width, height: 1000 })
     async function render(path: string) {
       await page.goto(path)
+      // The About link was approved after the reference was frozen, so the reference gets it here before comparing.
+      if (path === '/__reference.html') {
+        await expect(page.locator('footer .legal a')).toHaveText(['Privacy Policy', 'Terms of Use'])
+        await page.locator('footer .legal').evaluate((legal) => {
+          const about = legal.querySelector('a')!.cloneNode() as HTMLElement
+          about.textContent = 'About'
+          legal.prepend(about)
+        })
+      }
       await page.evaluate(async () => {
         await document.fonts.ready
         await Promise.all(Array.from(document.images, image => image.decode()))

@@ -24,9 +24,9 @@ test('public paths keep a trailing slash except for home', () => {
 
 test('every public page has unique title and description copy', () => {
   const entries = Object.entries(pages)
-  expect(entries).toHaveLength(11)
-  expect(new Set(entries.map(([, copy]) => copy.title)).size).toBe(11)
-  expect(new Set(entries.map(([, copy]) => copy.description)).size).toBe(11)
+  expect(entries).toHaveLength(12)
+  expect(new Set(entries.map(([, copy]) => copy.title)).size).toBe(12)
+  expect(new Set(entries.map(([, copy]) => copy.description)).size).toBe(12)
   for (const [path, copy] of entries) {
     expect(copy.title).toContain('PixPrepKit')
     expect(copy.description.length).toBeGreaterThan(70)
