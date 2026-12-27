@@ -23,6 +23,7 @@ import {
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import { IMAGE_COPY } from '~/lib/image-copy'
 import { queueItemToListItem } from '~/lib/image-list'
 
 interface ResultRow extends Partial<CompressOutcome> {
@@ -50,6 +51,7 @@ const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 const { items, replace, clear: clearQueue } = useImageQueue(20)
 const { downloadBusy, downloadError, cancelArchive, downloadOutputs } = useBatchDownload()
 const preview = ref<HTMLCanvasElement>()
@@ -90,7 +92,7 @@ const summary = computed(() => {
 const listItems = computed(() =>
   items.value.map((item) =>
     queueItemToListItem(item, {
-      error: rowById(item.id) ? undefined : item.error ? friendlyReason(item.error) : undefined,
+      error: rowById(item.id) ? undefined : item.error || undefined,
       sizeLabel: formatByteSize(item.file.size),
     }),
   ),
@@ -203,13 +205,6 @@ function formatLabel(format?: StillFormat) {
   return format ? format.toUpperCase() : ''
 }
 
-function friendlyReason(reason: string) {
-  if (/could not read this image|JPG, PNG or WebP/i.test(reason)) {
-    return 'This image is damaged or cannot be opened.'
-  }
-  return reason
-}
-
 function outputName(row: ResultRow, original = false) {
   if (original) {
     const source = itemFormats.value[row.id] || row.sourceFormat || row.format || 'png'
@@ -284,7 +279,7 @@ async function rememberFormats() {
 function collectSkipped() {
   skipped.value = items.value
     .filter((item) => item.error)
-    .map((item) => ({ name: item.file.name, reason: friendlyReason(item.error || '') }))
+    .map((item) => ({ name: item.file.name, reason: item.error || '' }))
   const accepted = items.value.filter((item) => !item.error).length
   const rejected = skipped.value.length
   skipNotice.value = rejected
@@ -299,35 +294,27 @@ function collectSkipped() {
 async function load(files: File[]) {
   if (!files.length) return
   const id = job.start()
-  selected()
-  results.value = []
-  stale.value = false
-  previewKind.value = 'original'
-  includeMisses.value = false
-  downloadError.value = ''
-  skipped.value = []
-  skipNotice.value = ''
+  // Keep the current images and results until the new files are known to be usable.
+  if (state.value === 'processing') selected()
   try {
     await replace(files, job.signal)
     if (!stillCurrent(id)) return
-    await rememberFormats()
-    collectSkipped()
-    const first = items.value.find((item) => !item.error) || items.value[0]
-    if (first && !first.error) await showPreview(first)
-    else if (items.value.every((item) => item.error)) {
-      const detail = skipped.value
-        .map((file) => file.name + ' — ' + file.reason)
-        .slice(0, 3)
-        .join(' ')
-      warn(detail || items.value[0]?.error || 'Select a still JPG, PNG or WebP image.')
-      resetWorkspace(false)
-      return
-    }
-    if (!stillCurrent(id)) return
     selected()
+    results.value = []
+    stale.value = false
+    previewKind.value = 'original'
+    includeMisses.value = false
+    downloadError.value = ''
+    const first = items.value.find((item) => !item.error)
+    selectedId.value = first?.id || ''
+    collectSkipped()
+    await rememberFormats()
+    if (!stillCurrent(id)) return
+    // Someone may already have picked another image while the formats were read.
+    const active = items.value.find((item) => item.id === selectedId.value) || first
+    if (active) await showPreview(active)
   } catch (error) {
     if (!stillCurrent(id)) return
-    resetWorkspace(false)
     warn(publicMessage(error))
   }
 }
@@ -400,7 +387,7 @@ function resetWorkspace(restoreSettings = true) {
   clear()
   void nextTick(() => {
     resetting.value = false
-    document.querySelector<HTMLButtonElement>('[data-pick="tool"]')?.focus()
+    void chrome.value?.focusPicker()
   })
 }
 
@@ -433,7 +420,7 @@ async function compressItem(
   total: number,
   runId: number,
 ): Promise<ResultRow> {
-  if (item.error) return { id: item.id, name: item.file.name, file: item.file, error: friendlyReason(item.error) }
+  if (item.error) return { id: item.id, name: item.file.name, file: item.file, error: item.error }
   try {
     const outcome = await compressOne(item.file, settingsForRun(), signal, (stage) => {
       if (stillCurrent(runId)) message.value = stageMessage(stage, index, total)
@@ -484,7 +471,7 @@ async function downloadRows(rows: ResultRow[]) {
     if (!result) return
     if (result.archive) message.value = result.count + ' files downloaded'
   } catch {
-    downloadError.value = 'Could not prepare the ZIP download. Try again.'
+    downloadError.value = IMAGE_COPY.export
     message.value = downloadError.value
   }
 }
@@ -513,7 +500,7 @@ function cancelRun() {
   void stopPngWork()
   job.cancel()
   selected()
-  message.value = 'Cancelled.'
+  message.value = IMAGE_COPY.cancelled
 }
 
 function statusText(row: ResultRow) {
@@ -604,6 +591,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     multiple
     cancelable
     :loaded="loaded"

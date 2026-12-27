@@ -1,3 +1,6 @@
+import { IMAGE_COPY } from '~/lib/image-copy'
+import { limits } from '~/lib/image-math'
+
 export function useImageInput(handle: (files: File[]) => void, maxFiles = 12) {
   const picker = ref<HTMLInputElement>()
   const drag = ref(false)
@@ -8,20 +11,13 @@ export function useImageInput(handle: (files: File[]) => void, maxFiles = 12) {
     warning.value = message
     timer = setTimeout(() => {
       warning.value = ''
-    }, 5500)
+    }, Math.max(5500, message.length * 70))
   }
   function receive(list?: FileList | null) {
     if (!list?.length) return
     const files = Array.from(list)
-    if (maxFiles === 1 && files.length > 1) return warn('Choose one image for this tool.')
-    if (maxFiles === 1 && files.some((f) => f.size > 25e6 || f.size < 12)) {
-      return warn('Choose up to 20 still JPG, PNG or WebP images, each under 25 MB.')
-    }
-    if (files.length > 20 || files.length > maxFiles) {
-      return warn(
-        'Choose up to ' + Math.min(20, maxFiles) + ' still JPG, PNG or WebP images, each under 25 MB.',
-      )
-    }
+    if (maxFiles === 1 && files.length > 1) return warn(IMAGE_COPY.single)
+    if (files.length > Math.min(limits.batch, maxFiles)) return warn(IMAGE_COPY.batch)
     warning.value = ''
     handle(files)
   }

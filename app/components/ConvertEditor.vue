@@ -2,13 +2,10 @@
 import { ARCHIVE_NAMES } from '~/lib/batch-download'
 import { formatByteSize } from '~/lib/byte-format'
 import {
-  CONVERT_COPY,
   CONVERT_DEFAULTS,
   convertControlState,
   convertDownloadNames,
   convertFormatLabel,
-  convertFriendlyProcessError,
-  convertFriendlyUploadError,
   convertNeedsReencode,
 } from '~/lib/convert'
 import {
@@ -19,9 +16,9 @@ import {
   ImageError,
   publicMessage,
   readHeader,
-  sniffFormat,
   type StillFormat,
 } from '~/lib/image-io'
+import { IMAGE_COPY, mixedBatchMessage } from '~/lib/image-copy'
 import { queueItemToListItem } from '~/lib/image-list'
 
 interface ResultRow {
@@ -39,6 +36,7 @@ const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 const { items, replace, remove, clear: clearQueue } = useImageQueue(20)
 const { downloadBusy, downloadError, cancelArchive, downloadOutputs } = useBatchDownload()
 const preview = ref<HTMLCanvasElement>()
@@ -53,7 +51,6 @@ const stale = ref(false)
 const resetting = ref(false)
 const processingId = ref('')
 const itemFormats = ref<Record<string, StillFormat>>({})
-const itemErrors = ref<Record<string, string>>({})
 const loaded = computed(() => items.value.length > 0 && state.value !== 'idle')
 const current = computed(() => items.value.find((item) => item.id === selectedId.value) || items.value[0])
 const validItems = computed(() => items.value.filter((item) => !item.error))
@@ -115,7 +112,7 @@ function queueItem(id: string) {
 }
 
 function itemError(item: (typeof items.value)[number]) {
-  return itemErrors.value[item.id] || item.error || ''
+  return item.error || ''
 }
 
 function outputName(row: ResultRow) {
@@ -149,24 +146,6 @@ function statusFor(item: (typeof items.value)[number]) {
   if (row.error) return 'Failed'
   if (row.kept) return 'Original kept'
   return 'Converted'
-}
-
-async function sniffFile(file: File) {
-  if (file.size < 12) return undefined
-  try {
-    return sniffFormat(new Uint8Array(await file.slice(0, 16).arrayBuffer()))
-  } catch {
-    return undefined
-  }
-}
-
-async function classifyErrors() {
-  const next: Record<string, string> = {}
-  for (const item of items.value) {
-    if (!item.error) continue
-    next[item.id] = convertFriendlyUploadError(item.file.size, item.error, await sniffFile(item.file))
-  }
-  itemErrors.value = next
 }
 
 async function rememberFormats() {
@@ -228,39 +207,27 @@ async function showPreview(item = current.value) {
 async function load(files: File[]) {
   if (!files.length) return
   const id = job.start()
-  selected()
-  results.value = []
-  stale.value = false
+  // Keep the current images and results until the new files are known to be usable.
+  if (state.value === 'processing') selected()
   processingId.value = ''
-  downloadError.value = ''
-  itemErrors.value = {}
-  itemFormats.value = {}
   try {
-    await replace(files, job.signal)
-    if (!stillCurrent(id)) {
-      clearQueue()
-      return
-    }
-    await classifyErrors()
-    await rememberFormats()
-    if (!stillCurrent(id)) {
-      clearQueue()
-      return
-    }
-    const first = items.value.find((item) => !item.error)
-    if (first) await showPreview(first)
-    else {
-      selectedId.value = items.value[0]?.id || ''
-      clearPreview()
-    }
-    if (!stillCurrent(id)) {
-      clearQueue()
-      return
-    }
+    await replace(files, job.signal, true)
+    if (!stillCurrent(id)) return
     selected()
+    results.value = []
+    stale.value = false
+    downloadError.value = ''
+    itemFormats.value = {}
+    const first = items.value.find((item) => !item.error)
+    selectedId.value = (first || items.value[0])?.id || ''
+    const notice = mixedBatchMessage(items.value)
+    if (notice) warn(notice)
+    await rememberFormats()
+    if (!stillCurrent(id)) return
+    if (first) await showPreview(items.value.find((item) => item.id === selectedId.value && !item.error) || first)
+    else clearPreview()
   } catch (error) {
     if (!stillCurrent(id)) return
-    resetWorkspace(false)
     warn(publicMessage(error))
   }
 }
@@ -294,13 +261,12 @@ function resetWorkspace(restoreSettings = true) {
   stale.value = false
   processingId.value = ''
   itemFormats.value = {}
-  itemErrors.value = {}
   downloadError.value = ''
   if (restoreSettings) restoreDefaults()
   clear()
   void nextTick(() => {
     resetting.value = false
-    document.querySelector<HTMLButtonElement>('[data-pick="tool"]')?.focus()
+    void chrome.value?.focusPicker()
   })
 }
 
@@ -339,7 +305,7 @@ async function exportRows(rows: ResultRow[]) {
 
 async function convertAll() {
   if (!support.value[format.value]) {
-    message.value = CONVERT_COPY.browserFormat
+    message.value = IMAGE_COPY.outputFormat
     return
   }
   await run(async ({ id, signal }) => {
@@ -374,7 +340,7 @@ async function convertAll() {
           }
           const canvas = canvas2d(decoded.width, decoded.height)
           const ctx = canvas.getContext('2d')
-          if (!ctx) throw new ImageError(CONVERT_COPY.convertFailed)
+          if (!ctx) throw new ImageError(IMAGE_COPY.processing)
           if (format.value === 'jpeg') {
             ctx.fillStyle = background.value
             ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -397,7 +363,7 @@ async function convertAll() {
         rows.push({
           id: item.id,
           name: item.file.name,
-          error: convertFriendlyProcessError(publicMessage(error)),
+          error: publicMessage(error),
         })
       }
     }
@@ -406,7 +372,7 @@ async function convertAll() {
     results.value = rows
     stale.value = false
     const ok = rows.filter((row) => row.blob && row.format)
-    if (!ok.length) throw new ImageError(rows[0]?.error || CONVERT_COPY.convertFailed)
+    if (!ok.length) throw new ImageError(rows[0]?.error || IMAGE_COPY.processing)
     const failed = rows.filter((row) => row.error).length
     message.value = ok.length + ' converted' + (failed ? ' · ' + failed + ' failed' : '')
     await exportRows(ok)
@@ -420,7 +386,7 @@ async function download() {
     try {
       await exportRows(downloadable.value)
     } catch {
-      message.value = downloadError.value || 'Could not prepare the download. Try again.'
+      message.value = downloadError.value || IMAGE_COPY.export
     }
     return
   }
@@ -440,7 +406,6 @@ async function removeItem(id: string) {
   const remaining = items.value.filter((item) => item.id !== id)
   remove(id)
   results.value = results.value.filter((row) => row.id !== id)
-  itemErrors.value = Object.fromEntries(Object.entries(itemErrors.value).filter(([key]) => key !== id))
   itemFormats.value = Object.fromEntries(Object.entries(itemFormats.value).filter(([key]) => key !== id))
   cancelArchive()
   if (!remaining.length) {
@@ -493,6 +458,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     multiple
     :loaded="loaded"
     :summary="summary"

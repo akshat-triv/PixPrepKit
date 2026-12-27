@@ -39,12 +39,14 @@ import {
   safeDownloadName,
   type StillFormat,
 } from '~/lib/image-io'
+import { IMAGE_COPY } from '~/lib/image-copy'
 import type { CropSnapshot } from '~/composables/useCropHistory'
 
 const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 const { canUndo, canRedo, clear: clearHistory, record, undo: undoHistory, redo: redoHistory } = useCropHistory()
 const workspace = ref<{ canvas?: HTMLCanvasElement; measure: () => void }>()
 const file = shallowRef<File>()
@@ -69,6 +71,7 @@ const xText = ref('0')
 const yText = ref('0')
 const focused = ref<'width' | 'height' | 'x' | 'y' | ''>('')
 const fieldError = ref('')
+const errorField = ref<'' | 'width' | 'height' | 'x' | 'y'>('')
 const interacting = ref(false)
 const advancedOpen = ref(false)
 const resetting = ref(false)
@@ -299,6 +302,7 @@ function commitField(field: 'width' | 'height' | 'x' | 'y') {
   focused.value = ''
   if (!applyField(field, true)) {
     fieldError.value = 'Enter a valid pixel value.'
+    errorField.value = field
     syncFields()
     return
   }
@@ -330,17 +334,20 @@ function releaseSource() {
 
 async function load(files: File[]) {
   if (!files.length) return
-  if (files.length > 1) return warn('Choose one image for this tool.')
+  if (files.length > 1) return warn(IMAGE_COPY.single)
   const id = job.start()
-  selected()
-  releaseSource()
-  file.value = files[0]
+  // An image that is already open stays until the new one has decoded.
+  const replacing = Boolean(sourceBitmap.value)
+  if (!replacing) file.value = files[0]
+  if (!replacing || state.value === 'processing') selected()
   try {
     const decoded = await decodeImage(files[0]!, job.signal)
     if (!stillCurrent(id)) {
       decoded.bitmap.close()
       return
     }
+    releaseSource()
+    file.value = files[0]
     restoreDefaults()
     clearHistory()
     sourceBitmap.value = decoded.bitmap
@@ -355,7 +362,7 @@ async function load(files: File[]) {
     selected()
   } catch (error) {
     if (!stillCurrent(id)) return
-    reset()
+    if (!replacing) reset()
     warn(publicMessage(error))
   }
 }
@@ -390,6 +397,11 @@ function reset() {
   void nextTick(() => {
     resetting.value = false
   })
+}
+
+function startOver() {
+  reset()
+  void chrome.value?.focusPicker()
 }
 
 /** Full-size crop on its own canvas. Runs synchronously, so the session bitmap cannot close partway through. */
@@ -481,6 +493,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     :loaded="loaded"
     :summary="summary"
     :status="message"
@@ -489,7 +502,7 @@ onBeforeUnmount(() => {
     :download-disabled="downloadDisabled"
     primary-label="Download cropped image"
     @sample="sample"
-    @reset="reset"
+    @reset="startOver"
     @submit="download"
   >
     <template #preview>
@@ -533,6 +546,7 @@ onBeforeUnmount(() => {
           type="text"
           name="width"
           inputmode="numeric"
+          :aria-describedby="fieldError && errorField === 'width' ? 'crop-field-error' : undefined"
           @focus="focused = 'width'"
           @input="onFieldInput('width')"
           @blur="commitField('width')"
@@ -546,6 +560,7 @@ onBeforeUnmount(() => {
           type="text"
           name="height"
           inputmode="numeric"
+          :aria-describedby="fieldError && errorField === 'height' ? 'crop-field-error' : undefined"
           @focus="focused = 'height'"
           @input="onFieldInput('height')"
           @blur="commitField('height')"
@@ -559,7 +574,7 @@ onBeforeUnmount(() => {
       <button v-if="ratioLocked" type="button" class="text-btn" @click="unlockRatio">Unlock</button>
       <button v-else type="button" class="text-btn" @click="lockRatio">Lock current ratio</button>
     </p>
-    <p v-if="fieldError" class="error" role="alert">{{ fieldError }}</p>
+    <p v-if="fieldError" id="crop-field-error" class="error" role="alert">{{ fieldError }}</p>
     <details class="crop-advanced" :open="advancedOpen" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">
       <summary>Position</summary>
       <div class="field-row">
@@ -570,6 +585,7 @@ onBeforeUnmount(() => {
             type="text"
             name="x"
             inputmode="numeric"
+            :aria-describedby="fieldError && errorField === 'x' ? 'crop-field-error' : undefined"
             @focus="focused = 'x'"
             @input="onFieldInput('x')"
             @blur="commitField('x')"
@@ -583,6 +599,7 @@ onBeforeUnmount(() => {
             type="text"
             name="y"
             inputmode="numeric"
+            :aria-describedby="fieldError && errorField === 'y' ? 'crop-field-error' : undefined"
             @focus="focused = 'y'"
             @input="onFieldInput('y')"
             @blur="commitField('y')"

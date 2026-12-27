@@ -318,7 +318,7 @@ test('a failed export reports an error and leaves the editor working', async ({ 
   await setProbe(page, { fail: true })
   await downloadButton(page).click()
   await expect(page.locator('#status')).toHaveClass(/error/)
-  await expect(page.locator('#status')).toContainText('could not export this format')
+  await expect(page.locator('#status')).toHaveText("We couldn't process this image. Try a smaller image or a different format.")
   expect(await resources(page)).toMatchObject({ bitmaps: 1, canvases: 0, urls: 0 })
   await setProbe(page, { fail: false })
   await press(page, 'Undo')

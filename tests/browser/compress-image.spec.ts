@@ -180,7 +180,7 @@ test('batch continues after a corrupt file', async ({ page }) => {
     },
   ])
   await expect(page.locator('.item')).toHaveCount(2)
-  await expect(page.locator('.item').nth(1)).toContainText(/JPG, PNG or WebP|still|could not read|damaged/i)
+  await expect(page.locator('.item').nth(1)).toContainText("This image couldn't be opened. It may be damaged or incomplete. Try another file.")
   const file = await compressAndDownload(page)
   expect(file.suggestedFilename()).toMatch(/\.png$/)
   await expect(page.locator('.result')).toHaveCount(2)
@@ -419,13 +419,13 @@ test('C11 rejects animated files and compresses an oriented JPEG', async ({ page
     mimeType: 'image/png',
     buffer: Buffer.from(pngBytes(8, 8, { animated: true })),
   })
-  await expect(page.locator('#notice')).toContainText(/still image/)
+  await expect(page.locator('#notice')).toHaveText("Animated images aren't supported. Choose a still JPG, PNG or WebP image.")
   await page.locator('input[type=file]').setInputFiles({
     name: 'huge.png',
     mimeType: 'image/png',
     buffer: Buffer.from(pngBytes(9000, 2)),
   })
-  await expect(page.locator('#notice')).toContainText(/8192|dimensions|megapixel/i)
+  await expect(page.locator('#notice')).toHaveText('This image has too many pixels. Choose one up to 8192 px per side and 32 megapixels.')
   const landscape = await noisyJpeg(page, 80, 40)
   await page.locator('input[type=file]').setInputFiles({
     name: 'turned.jpg',
@@ -657,7 +657,7 @@ test('a mixed batch keeps valid images and reports the corrupt file', async ({ p
   ])
   await expect(page.locator('#preview')).toBeVisible()
   await expect(page.getByText('6 images added · 1 file skipped')).toBeVisible()
-  await expect(page.getByText('broken.png — This image is damaged or cannot be opened.')).toBeVisible()
+  await expect(page.getByText("broken.png — This file format isn't supported. Choose a JPG, PNG or WebP image.")).toBeVisible()
   await page.getByRole('button', { name: 'Dismiss' }).click()
   await expect(page.getByText('6 images added · 1 file skipped')).toHaveCount(0)
   await compressCurrent(page)
@@ -670,7 +670,7 @@ test('an entirely invalid batch stays on the input screen', async ({ page }) => 
     { name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('nope') },
     { name: 'also-bad.png', mimeType: 'image/png', buffer: Buffer.from(pngBytes(8, 8, { truncate: true })) },
   ])
-  await expect(page.locator('#notice')).toContainText(/damaged|JPG, PNG or WebP|still/i)
+  await expect(page.locator('#notice')).toContainText("also-bad.png — This image couldn't be opened. It may be damaged or incomplete. Try another file.")
   await expect(page.getByRole('button', { name: /Open image/ })).toBeVisible()
 })
 

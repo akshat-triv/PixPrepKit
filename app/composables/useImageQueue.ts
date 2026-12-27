@@ -1,4 +1,4 @@
-import { enqueueFiles, releaseQueue, type QueueItem } from '~/lib/queue'
+import { enqueueFiles, releaseQueue, requireUsable, type QueueItem } from '~/lib/queue'
 
 export function useImageQueue(maxFiles: number) {
   const items = shallowRef<QueueItem[]>([])
@@ -18,9 +18,16 @@ export function useImageQueue(maxFiles: number) {
     return next
   }
 
-  async function replace(files: File[], signal?: AbortSignal) {
+  /**
+   * Checks the new files before the current ones are dropped. If none of them can be used, the
+   * current images stay. With showInvalid, an empty list still receives the rejected files.
+   */
+  async function replace(files: File[], signal?: AbortSignal, showInvalid = false) {
+    const next = await enqueueFiles(files, { maxFiles, signal })
+    if (items.value.length || !showInvalid) requireUsable(next)
     clear()
-    return add(files, signal)
+    items.value = next
+    return next
   }
 
   function remove(id: string) {

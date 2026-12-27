@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './ready'
 import { readFile } from 'node:fs/promises'
+import { runAxe } from './accessible-names'
 
 async function quadrant(page: Page, width = 40, height = 20) {
   const bytes = await page.evaluate(async ({ width, height }) => {
@@ -235,3 +236,58 @@ test('exported png keeps the selected quadrant colours', async ({ page }) => {
   expect(result.pixels.br[0]).toBeGreaterThan(200)
   expect(result.pixels.br[1]).toBeGreaterThan(200)
 })
+
+/** Contrast of the badge text over a backdrop, after every ancestor opacity is applied. */
+function badgeContrast(page: Page, backdrop: number[]) {
+  return page.locator('.crop-badge').evaluate((badge, backdrop) => {
+    const parse = (value: string) => {
+      const [r = 0, g = 0, b = 0, a = 1] = value.match(/[\d.]+/g)!.map(Number)
+      return [r, g, b, a] as const
+    }
+    let opacity = 1
+    for (let el: Element | null = badge; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity)
+    const style = getComputedStyle(badge)
+    const over = (top: readonly number[], under: number[]) => under.map((c, i) => top[i]! * top[3]! + c * (1 - top[3]!))
+    const group = (color: number[]) => color.map((c, i) => c * opacity + backdrop[i]! * (1 - opacity))
+    const fill = over(parse(style.backgroundColor), backdrop)
+    const text = over(parse(style.color), fill)
+    const luminance = (color: number[]) => {
+      const [r, g, b] = color.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    const a = luminance(group(text))
+    const b = luminance(group(fill))
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  }, backdrop)
+}
+
+for (const viewport of [{ width: 1348, height: 1000 }, { width: 390, height: 844 }]) {
+  test('the dimension badge keeps its text contrast at ' + viewport.width, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await openCrop(page, await solid(page, 400, 300, '#ffffff'), 'white.png')
+    const badge = page.locator('.crop-badge')
+    await expect(badge).toHaveText('400 × 300 px')
+
+    const check = async (state: string) => {
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme)
+        for (const backdrop of [[255, 255, 255], [0, 0, 0], [255, 255, 0], [0, 255, 255], [237, 237, 238]]) {
+          expect(await badgeContrast(page, backdrop), [state, theme, backdrop].join(' / ')).toBeGreaterThanOrEqual(7)
+        }
+        const results = await runAxe(page, { runOnly: { type: 'rule', values: ['color-contrast'] } })
+        const nodes = results.violations.flatMap((rule) => rule.nodes.map((node) => node.html))
+        expect(nodes.filter((html) => html.includes('crop-badge')), [state, theme].join(' / ')).toEqual([])
+      }
+    }
+    await expect(badge).not.toHaveClass(/active/)
+    await check('inactive')
+
+    const box = (await page.locator('.crop-frame').boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 4, box.y + box.height / 2)
+    await expect(badge).toHaveClass(/active/)
+    await check('active')
+    await page.mouse.up()
+  })
+}

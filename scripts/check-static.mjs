@@ -93,6 +93,12 @@ for (const slug of routes) {
     assert(existsSync(root + asset.slice(1)), 'Missing ' + asset)
   }
   assertInternalPageHrefs(html, slug)
+  for (const [, set] of html.matchAll(/srcset="([^"]+)"/g)) {
+    for (const candidate of set.split(', ')) {
+      const path = candidate.split(' ')[0]
+      assert(existsSync(root + path.slice(1)), (slug || 'home') + ' missing ' + path)
+    }
+  }
   if (!slug) {
     assert.equal((html.match(/class="tool"/g) || []).length, 8)
     for (const t of tools) assert(html.includes('href="/' + t.slug + '/"'), t.slug)

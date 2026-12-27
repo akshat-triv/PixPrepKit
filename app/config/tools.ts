@@ -1,6 +1,11 @@
 import items from './tools.json'
 import { publicPath } from './pages'
 
+/** Smaller decorative copies come from scripts/make-decor.mjs. The original stays the largest candidate. */
+export function decorSet(name: string, widths: number[], original: number) {
+  return [...widths.map(width => '/assets/decor/' + name + '-' + width + '.webp ' + width + 'w'), '/assets/' + name + '.webp ' + original + 'w'].join(', ')
+}
+
 export const tools = items.map(item => ({
   ...item,
   path: publicPath('/' + item.slug),

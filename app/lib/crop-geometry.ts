@@ -152,7 +152,7 @@ export function parsePixelField(text: string, max: number) {
   const raw = String(text).trim()
   if (!raw) return { ok: false as const, empty: true, message: 'Enter a pixel value.' }
   const value = Number(raw)
-  if (!Number.isFinite(value)) return { ok: false as const, empty: false, message: 'Enter a finite pixel value.' }
+  if (!Number.isFinite(value)) return { ok: false as const, empty: false, message: 'Enter a number of pixels.' }
   const rounded = Math.round(value)
   if (rounded < 0) return { ok: false as const, empty: false, message: 'Pixel values cannot be negative.' }
   return { ok: true as const, value: clampNumber(rounded, 0, max) }

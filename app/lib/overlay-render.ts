@@ -1,6 +1,6 @@
 /** Shared overlay measurement and painting for preview and export. */
 import { alphaMask } from './background-mask'
-import { canvas2d, decodeImage, ImageError } from './image-io'
+import { canvas2d, decodeImage, ImageError, imageError } from './image-io'
 import {
   effectPadding,
   fitDrawSize,
@@ -80,7 +80,7 @@ let measureCanvas: HTMLCanvasElement | undefined
 function measureContext() {
   if (!measureCanvas) measureCanvas = canvas2d(8, 8)
   const ctx = measureCanvas.getContext('2d')
-  if (!ctx) throw new ImageError('Could not measure the overlay.')
+  if (!ctx) throw imageError('processing')
   return ctx
 }
 
@@ -163,7 +163,7 @@ export function trimTransparent(source: HTMLCanvasElement, padding = 8) {
 }
 
 export async function decodeOverlayFile(file: File, signal?: AbortSignal) {
-  if (file.size > OVERLAY_LIMITS.bytes) throw new ImageError(WATERMARK_COPY.overlayTooLarge)
+  if (file.size > OVERLAY_LIMITS.bytes) throw new ImageError(WATERMARK_COPY.overlayFileSize)
   const overlay = await decodeImage(file, signal)
   try {
     if (

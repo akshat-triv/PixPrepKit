@@ -11,6 +11,7 @@ import {
   publicMessage,
   type StillFormat,
 } from '~/lib/image-io'
+import { IMAGE_COPY, mixedBatchMessage } from '~/lib/image-copy'
 import { duplicateNameInfo, queueItemToListItem } from '~/lib/image-list'
 import { withDecoded } from '~/lib/queue'
 import {
@@ -105,6 +106,7 @@ const props = defineProps<{ incoming: File[] }>()
 const emit = defineEmits<{ consumed: [] }>()
 const warn = inject<(message: string) => void>('toolWarn', () => {})
 const { job, state, message, clear, selected, run, stillCurrent } = useJob()
+const chrome = ref<{ focusPicker: () => Promise<void> }>()
 const { items, add, replace, remove, clear: clearQueue } = useImageQueue(20)
 const { downloadBusy, downloadError, cancelArchive, downloadOutputs } = useBatchDownload()
 const history = useOverlayHistory<Snapshot>(cloneSnapshot, sameSnapshot)
@@ -543,24 +545,26 @@ async function load(files: File[], append = false) {
   const totalBytes = [...validItems.value.map(item => item.file), ...files]
     .reduce((total, file) => total + (file.size <= limits.bytes ? file.size : 0), 0)
   if (totalBytes > limits.batchBytes) {
-    warn('Choose a smaller batch of images.')
+    warn(IMAGE_COPY.batchSize)
     return
   }
   const keepId = selectedId.value
   loadingSources.value = true
   const id = job.start()
-  selected()
-  invalidateResults()
+  if (state.value === 'processing') selected()
   try {
-    if (!append) clearSources()
-    const added = await (append ? add : replace)(files, job.signal)
+    const added = append ? await add(files, job.signal) : await replace(files, job.signal, true)
     if (!stillCurrent(id)) {
       for (const item of added) remove(item.id)
       return
     }
+    if (!append) clearSources()
+    invalidateResults()
     const first = validItems.value.find((item) => item.id === keepId) || validItems.value[0] || items.value[0]
     selectedId.value = first?.id || ''
     selected()
+    const notice = mixedBatchMessage(added)
+    if (notice) warn(notice)
   } catch (error) {
     if (!stillCurrent(id)) return
     warn(publicMessage(error))
@@ -632,7 +636,7 @@ function reset(restoreFocus = true) {
   }
   nextTick(() => {
     resetting.value = false
-    if (restoreFocus) document.querySelector<HTMLButtonElement>('[data-pick="tool"]')?.focus()
+    if (restoreFocus) void chrome.value?.focusPicker()
   })
 }
 
@@ -778,7 +782,7 @@ async function download() {
       )
       if (exported) message.value = exported.count + (exported.count === 1 ? ' file' : ' files') + ' downloaded'
     } catch {
-      message.value = downloadError.value || 'Could not prepare the download. Try again.'
+      message.value = downloadError.value || IMAGE_COPY.export
     }
     return
   }
@@ -811,7 +815,7 @@ async function download() {
     processingId.value = ''
     results.value = rows
     stale.value = false
-    if (!rows.length) throw new ImageError('Could not prepare these images.')
+    if (!rows.length) throw new ImageError(IMAGE_COPY.export)
     if (rows.length > 1) message.value = 'Preparing download…'
     const exported = await downloadOutputs(
       rows.map((row) => ({ blob: row.blob, name: downloadNames.value[row.id] || overlayDownloadName(row.name, tab.value, format.value) })),
@@ -903,6 +907,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <EditorChrome
+    ref="chrome"
     multiple
     :loaded="loaded"
     :summary="summary"

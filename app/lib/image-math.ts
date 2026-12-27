@@ -11,17 +11,22 @@ export const limits = {
   batch: 20,
   batchBytes: 100_000_000,
 }
+/** A limit or input problem whose message is written for the user. Other RangeErrors stay internal. */
+export class LimitError extends RangeError {}
+
 export function size(w: number, h: number): Size {
   if (
     ![w, h].every((n) => Number.isSafeInteger(n) && n > 0 && n <= limits.side) ||
     w * h > limits.pixels
   )
-    throw new RangeError('Use dimensions up to 8192 px per side and 32 megapixels total.')
+    throw new LimitError(
+      'Use dimensions up to ' + limits.side + ' px per side and ' + limits.pixels / 1e6 + ' megapixels total.',
+    )
   return { w, h }
 }
 const round = (n: number) => Math.max(1, Math.round(n))
 export function scaled(source: Size, percent: number) {
-  if (!Number.isFinite(percent) || percent <= 0) throw new RangeError('Choose a positive percentage.')
+  if (!Number.isFinite(percent) || percent <= 0) throw new LimitError('Choose a positive percentage.')
   return size(round((source.w * percent) / 100), round((source.h * percent) / 100))
 }
 export function fit(source: Size, box: Size, enlarge = false) {
@@ -53,7 +58,7 @@ export function combine(
     images.length > limits.batch ||
     ![gap, padding].every((n) => Number.isInteger(n) && n >= 0 && n <= 200)
   )
-    throw new RangeError('Check image count and spacing.')
+    throw new LimitError('Check image count and spacing.')
   const items = images.map((a) => size(a.w, a.h))
   const cross = Math.max(...items.map((a) => (vertical ? a.w : a.h)))
   let offset = padding

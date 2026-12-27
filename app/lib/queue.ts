@@ -1,8 +1,11 @@
 /** Serial image queue. Full-size decode happens one file at a time. */
+import { rejectionMessage } from './image-copy'
 import { limits } from './image-math'
 import {
   createPreviewUrl,
   decodeImage,
+  imageError,
+  ImageError,
   publicMessage,
   revokePreviewUrl,
   validateInput,
@@ -81,31 +84,38 @@ export async function enqueueFiles(
 ) {
   const existing = options.existing ?? 0
   if (files.length + existing > options.maxFiles) {
-    throw new Error(
-      options.maxFiles === 1
-        ? 'Choose one image for this tool.'
-        : 'Choose up to ' + options.maxFiles + ' still JPG, PNG or WebP images, each under 25 MB.',
-    )
+    throw imageError(options.maxFiles === 1 ? 'single' : 'batch')
   }
   const items: QueueItem[] = []
   const total = files.reduce((sum, file) => (file.size <= limits.bytes ? sum + file.size : sum), 0)
-  if (total > limits.batchBytes) throw new Error('Choose a smaller batch of images.')
-  for (const file of files) {
-    options.signal?.throwIfAborted()
-    try {
-      await validateInput(file)
-      const preview = await makeThumb(file, options.signal)
-      items.push({ id: nextId(), file, ...preview })
-    } catch (error) {
-      items.push({
-        id: nextId(),
-        file,
-        thumbUrl: '',
-        error: publicMessage(error),
-      })
+  if (total > limits.batchBytes) throw imageError('batchSize')
+  try {
+    for (const file of files) {
+      options.signal?.throwIfAborted()
+      try {
+        await validateInput(file)
+        const preview = await makeThumb(file, options.signal)
+        items.push({ id: nextId(), file, ...preview })
+      } catch (error) {
+        items.push({
+          id: nextId(),
+          file,
+          thumbUrl: '',
+          error: publicMessage(error),
+        })
+      }
     }
+    options.signal?.throwIfAborted()
+  } catch (error) {
+    releaseQueue(items)
+    throw error
   }
   return items
+}
+
+/** Throws when nothing in the selection is usable, so the caller can keep what is already open. */
+export function requireUsable(items: QueueItem[]) {
+  if (items.length && items.every((item) => item.error)) throw new ImageError(rejectionMessage(items))
 }
 
 export function releaseQueue(items: QueueItem[]) {

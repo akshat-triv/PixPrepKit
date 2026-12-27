@@ -1,6 +1,7 @@
 /** Sign & Watermark defaults, fonts, validation and download names. */
 import { resolveDownloadNames } from './batch-download'
 import { safeDownloadName, type StillFormat } from './image-io'
+import { limits } from './image-math'
 
 export type OverlayTab = 'watermark' | 'sign'
 export type MarkMode = 'text' | 'logo'
@@ -113,10 +114,11 @@ export const WATERMARK_COPY = {
   invisible: 'The overlay is fully transparent. The downloaded image will look unmarked.',
   settingsChanged: 'Settings changed. Download again to update the result.',
   overlayTooLarge: 'Use a logo or signature up to 2048 px per side and 4 megapixels.',
+  overlayFileSize: 'This logo or signature exceeds the 5 MB limit. Choose a smaller file.',
   overlayInvalid: 'Choose a still JPG, PNG or WebP overlay.',
   cleanupLost: 'Paper cleanup removed the signature. Lower the tolerance or turn cleanup off.',
   paleCleanup: 'A high cleanup tolerance can remove light signature strokes.',
-  capacity: 'You can add up to 20 images.',
+  capacity: 'You can add up to ' + limits.batch + ' images.',
 } as const
 
 export const OVERLAY_LIMITS = {
@@ -152,7 +154,7 @@ export function overlayActionLabel(action: string, filename: string, occurrence:
 }
 
 export function watermarkCapacityMessage(existing: number, incoming: number) {
-  const space = 20 - existing
+  const space = limits.batch - existing
   if (incoming <= space) return ''
   if (space <= 0) return WATERMARK_COPY.capacity
   return WATERMARK_COPY.capacity + ' There is space for ' + space + ' more.'

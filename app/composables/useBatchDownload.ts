@@ -1,3 +1,4 @@
+import { IMAGE_COPY } from '~/lib/image-copy'
 import { downloadEligibleOutputs, type DownloadableOutput } from '~/lib/batch-download'
 
 export function useBatchDownload() {
@@ -24,7 +25,7 @@ export function useBatchDownload() {
       return result
     } catch (error) {
       if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return
-      downloadError.value = 'Could not prepare the download. Try again.'
+      downloadError.value = IMAGE_COPY.export
       throw error
     } finally {
       if (zipAbort?.signal === signal) {
